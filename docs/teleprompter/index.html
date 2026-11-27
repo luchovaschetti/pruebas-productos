@@ -73,8 +73,8 @@ footer.fine kbd{background:var(--panel2);border:1px solid var(--border);border-b
 #stage{position:fixed;inset:0;background:var(--bg);z-index:10;overflow:hidden}
 #viewport{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;overscroll-behavior:contain;
   -webkit-overflow-scrolling:touch;
-  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 11%,#000 89%,transparent 100%);
-          mask-image:linear-gradient(to bottom,transparent 0,#000 11%,#000 89%,transparent 100%)}
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 3%,#000 88%,transparent 100%);
+          mask-image:linear-gradient(to bottom,transparent 0,#000 3%,#000 88%,transparent 100%)}
 #viewport::-webkit-scrollbar{display:none}
 #content{position:relative;max-width:1240px;margin:0 auto;padding:0 6vw;
   font-size:calc(var(--fs)*1px);line-height:1.38;font-weight:600;letter-spacing:-.005em;
@@ -207,7 +207,9 @@ footer.fine kbd{background:var(--panel2);border:1px solid var(--border);border-b
         <div class="opt">
           <label class="l" for="line">Dónde se lee en la pantalla</label>
           <select id="line">
-            <option value="0.25">Arriba (cerca de la cámara)</option>
+            <option value="0.05">Pegado arriba (lo más cerca de la cámara)</option>
+            <option value="0.12">Muy arriba</option>
+            <option value="0.22">Arriba</option>
             <option value="0.38">Arriba al centro</option>
             <option value="0.5">Centro</option>
           </select>
@@ -424,10 +426,11 @@ const el = {
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const KEY = 'teleprompter.v1';
 const defSize = Math.round(Math.min(64, Math.max(30, window.innerWidth / 17)));
-const DEF = { text: '', mode: 'voice', lang: 'es-AR', size: defSize, speed: 4, line: '0.38',
+const DEF = { text: '', mode: 'voice', lang: 'es-AR', size: defSize, speed: 4, line: '0.12',
               align: 'left', theme: 'dark', mirror: false, fs: true };
 let cfg = Object.assign({}, DEF);
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+if (cfg.lineVer !== 2) { cfg.line = '0.12'; cfg.lineVer = 2; }   // nueva posición por defecto: bien arriba, cerca de la cámara
 let userMode = cfg.mode === 'manual' ? 'manual' : 'voice';   // lo que eligió la persona; cfg.mode es el modo efectivo de esta sesión
 function save() { try { localStorage.setItem(KEY, JSON.stringify(Object.assign({}, cfg, { mode: userMode }))); } catch (e) {} }
 const embedded = () => typeof window.claude !== 'undefined';
