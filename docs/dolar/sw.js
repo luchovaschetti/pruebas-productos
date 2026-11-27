@@ -1,4 +1,4 @@
-var CACHE = 'dolar-shell-v1';
+var CACHE = 'dolar-shell-v2';
 var SHELL = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', function (e) {

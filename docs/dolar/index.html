@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<meta name="description" content="Cotizaciones del dólar en Argentina: oficial, blue, MEP, CCL y más.">
+<meta name="description" content="Dólar hoy en Argentina: oficial, blue, MEP, CCL, tarjeta y cripto, con históricos, conversor, otras monedas, USDT, plazos fijos e índices.">
 <meta name="theme-color" content="#0B3D2E">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -14,99 +14,362 @@
 <link rel="manifest" href="manifest.json">
 <title>Dólar hoy</title>
 <style>
-  :root { --bg:#0B3D2E; --card:#12513e; --txt:#F3F7F4; --mut:#9fc2b4; --acc:#F5D547; --up:#7be0a3; --down:#ff9b8a; }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--txt); font:16px/1.4 -apple-system, system-ui, "Segoe UI", sans-serif;
-         padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 24px); min-height:100vh; }
-  header { display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:16px; }
-  h1 { margin:0; font-size:1.7rem; letter-spacing:-.02em; }
-  h1 span { color:var(--acc); }
-  #upd { color:var(--mut); font-size:.8rem; margin-top:2px; }
-  button { background:var(--acc); color:#0B3D2E; border:0; border-radius:999px; font-weight:700; padding:10px 16px; font-size:.9rem; }
-  button:active { opacity:.7; }
-  #list { display:grid; gap:10px; }
-  .card { background:var(--card); border-radius:16px; padding:14px 16px; display:grid; grid-template-columns:1fr auto auto; gap:4px 18px; align-items:center; }
-  .card.main { border:1.5px solid var(--acc); }
-  .name { font-weight:700; font-size:1.05rem; grid-column:1; }
-  .lbl { color:var(--mut); font-size:.7rem; text-transform:uppercase; letter-spacing:.06em; text-align:right; }
-  .val { font-size:1.35rem; font-weight:700; text-align:right; font-variant-numeric:tabular-nums; }
-  .sub { color:var(--mut); font-size:.75rem; grid-column:1; }
-  .msg { color:var(--mut); text-align:center; padding:24px 0; }
-  .err { color:var(--down); }
-  footer { color:var(--mut); font-size:.72rem; text-align:center; margin-top:20px; }
-  a { color:var(--acc); }
+:root{--bg:#0B3D2E;--bg2:#0A3427;--card:#12513e;--card2:#175f49;--line:#1f6b53;--txt:#F3F7F4;--mut:#9fc2b4;--acc:#F5D547;--up:#7be0a3;--down:#ff9b8a;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth;scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.4 -apple-system,system-ui,"Segoe UI",sans-serif;
+  padding:env(safe-area-inset-top) max(16px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 28px) max(16px,env(safe-area-inset-left));min-height:100vh}
+.wrap{max-width:980px;margin:0 auto}
+button,input,select{font:inherit;color:inherit}
+.num{font-variant-numeric:tabular-nums}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding-top:16px;margin-bottom:12px}
+h1{margin:0;font-size:1.7rem;letter-spacing:-.02em}
+h1 span{color:var(--acc)}
+#upd{color:var(--mut);font-size:.8rem;margin-top:2px}
+.pill{background:var(--acc);color:#0B3D2E;border:0;border-radius:999px;font-weight:700;padding:9px 16px;font-size:.9rem;cursor:pointer}
+.pill:active{opacity:.7}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);margin:0 -16px;padding:8px 16px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line)}
+nav::-webkit-scrollbar{display:none}
+nav a{flex:none;color:var(--mut);text-decoration:none;font-size:.85rem;font-weight:600;padding:6px 12px;border-radius:999px}
+nav a.on,nav a:hover{background:var(--card);color:var(--txt)}
+section{margin-top:26px}
+h2{font-size:1.15rem;margin:0 0 4px;letter-spacing:-.01em}
+.hint{color:var(--mut);font-size:.8rem;margin:0 0 12px}
+.sec-head{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.seg{display:inline-flex;background:var(--bg2);border-radius:999px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;color:var(--mut);border-radius:999px;padding:5px 11px;font-size:.8rem;font-weight:600;cursor:pointer}
+.seg button.on{background:var(--card2);color:var(--txt)}
+.ghost{background:transparent;border:1px solid var(--line);color:var(--mut);border-radius:999px;padding:5px 12px;font-size:.8rem;font-weight:600;cursor:pointer}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.card{background:var(--card);border-radius:16px;padding:14px 16px;display:grid;grid-template-columns:1fr auto auto;gap:2px 18px;align-items:center;cursor:pointer;border:1.5px solid transparent}
+.card:hover{border-color:var(--line)}
+.card.main{border-color:var(--acc)}
+.name{font-weight:700;font-size:1.05rem}
+.lbl{color:var(--mut);font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;text-align:right}
+.val{font-size:1.35rem;font-weight:700;text-align:right}
+.meta{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--mut);font-size:.75rem;margin-top:6px;border-top:1px solid var(--line);padding-top:7px}
+.up{color:var(--up)} .down{color:var(--down)}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th{color:var(--mut);font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;font-weight:600;text-align:right;padding:6px 8px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.tbox{background:var(--card);border-radius:16px;padding:6px 10px;overflow-x:auto}
+.cfg{background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:10px;display:flex;flex-wrap:wrap;gap:8px 16px;font-size:.88rem}
+.cfg label{display:flex;gap:6px;align-items:center;cursor:pointer}
+
+.panel{background:var(--card);border-radius:16px;padding:16px}
+.chart-wrap{position:relative}
+svg.chart{width:100%;height:240px;display:block;touch-action:pan-y}
+.tip{position:absolute;top:0;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:.78rem;white-space:nowrap;transform:translateX(-50%)}
+.stats{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.82rem;color:var(--mut);margin-top:8px}
+.stats b{color:var(--txt);font-weight:600}
+select,input.inp{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;color:var(--txt)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.conv-in{display:grid;grid-template-columns:1fr auto;gap:8px;margin-bottom:12px}
+.conv-in input{font-size:1.4rem;font-weight:700;width:100%}
+.res{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.res div{background:var(--bg2);border-radius:12px;padding:10px 12px}
+.res small{display:block;color:var(--mut);font-size:.72rem}
+.res b{font-size:1.1rem}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.kpi{background:var(--card);border-radius:16px;padding:14px 16px}
+.kpi small{color:var(--mut);font-size:.75rem;display:block}
+.kpi b{font-size:1.5rem;display:block;margin:2px 0}
+.kpi span{color:var(--mut);font-size:.75rem}
+.bars{display:flex;align-items:flex-end;gap:5px;height:130px;margin-top:10px}
+.bars div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%;min-width:0}
+.bars i{display:block;width:100%;background:var(--acc);border-radius:4px 4px 1px 1px;min-height:2px}
+.bars span{font-size:.62rem;color:var(--mut);white-space:nowrap}
+.bars em{font-style:normal;font-size:.62rem;white-space:nowrap}
+.msg{color:var(--mut);text-align:center;padding:18px 0;font-size:.9rem}
+.best{color:var(--acc);font-weight:700}
+footer{color:var(--mut);font-size:.72rem;text-align:center;margin-top:30px;line-height:1.6}
+a{color:var(--acc)}
+@media (max-width:560px){
+  .card{padding:12px 14px} .val{font-size:1.2rem}
+  td,th{padding:8px 5px} table{font-size:.85rem}
+  svg.chart{height:200px}
+}
 </style>
 </head>
 <body>
+<div class="wrap">
 <header>
-  <div>
-    <h1>Dólar <span>hoy</span></h1>
-    <div id="upd">Cargando…</div>
-  </div>
-  <button id="btn" type="button">Actualizar</button>
+  <div><h1>Dólar <span>hoy</span></h1><div id="upd">Cargando…</div></div>
+  <button class="pill" id="btn" type="button">Actualizar</button>
 </header>
-<main id="list"><div class="msg">Cargando cotizaciones…</div></main>
-<footer>Datos de <a href="https://dolarapi.com">DolarApi.com</a>. Valores informativos, no son una oferta.</footer>
+<nav id="nav">
+  <a href="#dolar" class="on">Dólar</a><a href="#historico">Histórico</a><a href="#conversor">Conversor</a><a href="#monedas">Monedas</a><a href="#cripto">Cripto</a><a href="#tasas">Plazo fijo</a><a href="#indices">Índices</a>
+</nav>
+
+<section id="dolar">
+  <div class="sec-head">
+    <div><h2>Cotizaciones</h2><p class="hint" style="margin:0">Tocá una para ver su histórico. Variación contra el cierre anterior.</p></div>
+    <div class="row"><div class="seg" id="viewSeg"><button data-v="cards" class="on">Tarjetas</button><button data-v="table">Tabla</button></div><button class="ghost" id="cfgBtn">Elegir</button></div>
+  </div>
+  <div class="cfg" id="cfg" hidden></div>
+  <div id="list"><div class="msg">Cargando cotizaciones…</div></div>
+</section>
+
+<section id="historico">
+  <div class="sec-head">
+    <div><h2>Histórico</h2><p class="hint" style="margin:0" id="histHint">Precio de venta de cada día.</p></div>
+    <select id="histCasa" aria-label="Tipo de dólar"></select>
+  </div>
+  <div class="panel">
+    <div class="seg" id="perSeg" style="margin-bottom:10px"><button data-p="7">7D</button><button data-p="30" class="on">1M</button><button data-p="90">3M</button><button data-p="180">6M</button><button data-p="ytd">Año</button><button data-p="365">1A</button><button data-p="1825">5A</button><button data-p="max">Máx</button></div>
+    <div class="chart-wrap" id="chartWrap"><div class="msg">Cargando histórico…</div></div>
+    <div class="stats" id="histStats"></div>
+  </div>
+</section>
+
+<section id="conversor">
+  <h2>Conversor</h2><p class="hint">Cuánto es en cada tipo de cambio.</p>
+  <div class="panel">
+    <div class="conv-in"><input class="inp num" id="cAmt" inputmode="decimal" value="100" aria-label="Monto">
+      <select id="cCur" aria-label="Moneda"><option value="USD">Dólares → pesos</option><option value="ARS">Pesos → dólares</option><option value="EUR">Euros → pesos</option><option value="BRL">Reales → pesos</option></select></div>
+    <div class="res" id="cRes"></div>
+    <p class="hint" style="margin:10px 0 0">Para pasar dólares a pesos se usa el precio de compra (lo que te pagan); para pasar pesos a dólares, el de venta.</p>
+  </div>
+</section>
+
+<section id="monedas">
+  <h2>Otras monedas</h2><p class="hint">Cotización oficial en pesos.</p>
+  <div id="fx"><div class="msg">Cargando…</div></div>
+</section>
+
+<section id="cripto">
+  <h2>Cripto</h2><p class="hint">Precio del USDT en pesos según cada exchange, con comisiones incluidas. Ordenado por el mejor para comprar.</p>
+  <div class="tbox" id="usdt"><div class="msg">Cargando…</div></div>
+  <div class="kpis" id="coins" style="margin-top:10px"></div>
+</section>
+
+<section id="tasas">
+  <h2>Plazo fijo</h2><p class="hint">Tasa nominal anual (TNA) por banco, para clientes.</p>
+  <div class="panel" style="margin-bottom:10px">
+    <div class="row"><input class="inp num" id="pfAmt" inputmode="decimal" value="1.000.000" aria-label="Monto" style="flex:1 1 140px">
+      <select id="pfDays" aria-label="Plazo"><option value="30">30 días</option><option value="60">60 días</option><option value="90">90 días</option><option value="180">180 días</option><option value="365">365 días</option></select></div>
+    <p class="hint" style="margin:8px 0 0">Calculamos cuánto cobrás en cada banco (interés simple por el plazo elegido).</p>
+  </div>
+  <div class="tbox" id="pf"><div class="msg">Cargando…</div></div>
+</section>
+
+<section id="indices">
+  <h2>Índices</h2><p class="hint">Riesgo país, inflación y UVA.</p>
+  <div class="kpis" id="idx"><div class="msg">Cargando…</div></div>
+  <div class="panel" style="margin-top:10px" id="inflPanel" hidden><b style="font-size:.9rem">Inflación mensual, últimos 12 meses</b><div class="bars" id="inflBars"></div></div>
+</section>
+
+<footer>Datos de <a href="https://dolarapi.com">DolarApi.com</a>, <a href="https://argentinadatos.com">ArgentinaDatos</a>, <a href="https://criptoya.com">CriptoYa</a> y <a href="https://www.coingecko.com">CoinGecko</a>.<br>Valores informativos, no son una oferta de compra ni de venta.</footer>
+</div>
 
 <script>
-(function () {
-  var API = 'https://dolarapi.com/v1/dolares';
-  var KEY = 'dolar-cache-v1';
-  var ORDER = ['blue', 'oficial', 'bolsa', 'contadoconliqui', 'tarjeta', 'mayorista', 'cripto'];
-  var NAMES = { blue:'Blue', oficial:'Oficial', bolsa:'MEP (Bolsa)', contadoconliqui:'CCL', tarjeta:'Tarjeta', mayorista:'Mayorista', cripto:'Cripto' };
+(function(){
+"use strict";
+var ORDER=["oficial","blue","bolsa","contadoconliqui","tarjeta","mayorista","cripto"];
+var NAMES={blue:"Blue",oficial:"Oficial",bolsa:"MEP",contadoconliqui:"CCL",tarjeta:"Tarjeta",mayorista:"Mayorista",cripto:"Cripto"};
+var MES=["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+function $(id){return document.getElementById(id)}
+function esc(s){var d=document.createElement("div");d.textContent=String(s==null?"":s);return d.innerHTML}
+function nf(n,d){return Number(n).toLocaleString("es-AR",{minimumFractionDigits:d==null?0:d,maximumFractionDigits:d==null?2:d})}
+function money(n,d){return n==null||isNaN(n)?"—":"$"+nf(n,d)}
+function pct(n,d){if(n==null||!isFinite(n))return"—";return(n>0?"+":"")+nf(n*100,d==null?1:d)+"%"}
+function cls(n){return n>0.00001?"up":n<-0.00001?"down":""}
+function parseNum(s){s=String(s||"").replace(/[^\d,.-]/g,"");if(s.indexOf(",")>-1)s=s.replace(/\./g,"").replace(",",".");else if(/\.\d{3}(\.|$)/.test(s))s=s.replace(/\./g,"");var n=parseFloat(s);return isNaN(n)?0:n}
+function store(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||"null");localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}}
+function fmtTime(s){try{return new Date(s).toLocaleString("es-AR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}catch(e){return""}}
+function iso(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function dmy(s){var p=String(s).slice(0,10).split("-");return p[2]+"/"+p[1]+"/"+p[0].slice(2)}
 
-  var list = document.getElementById('list');
-  var upd = document.getElementById('upd');
+/* fetch con caché local para usar sin conexión */
+function get(url,key){
+  return fetch(url,{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})
+    .then(function(d){store("dh-"+key,{t:Date.now(),d:d});return{d:d,cached:false}})
+    .catch(function(){var c=store("dh-"+key);if(c)return{d:c.d,cached:true};throw new Error("sin datos")});
+}
 
-  function money(n) {
-    if (n == null) return '—';
-    return '$' + Number(n).toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+var dolares=[], hist={}, view=store("dh-view")||"cards", shownCasas=store("dh-show")||ORDER.slice(), fxRates={};
+
+/* ---------- cotizaciones ---------- */
+function prevClose(casa,curVenta){
+  var h=hist[casa]; if(!h||!h.length)return null;
+  var today=iso(new Date());
+  for(var i=h.length-1;i>=0;i--){ if(h[i].fecha<today) return h[i].venta }
+  return null;
+}
+function renderDolar(){
+  var of=dolares.filter(function(d){return d.casa==="oficial"})[0];
+  var items=dolares.filter(function(d){return shownCasas.indexOf(d.casa)>-1}).sort(function(a,b){return ORDER.indexOf(a.casa)-ORDER.indexOf(b.casa)});
+  if(!items.length){$("list").innerHTML='<div class="msg">Elegí al menos una cotización.</div>';return}
+  var rows=items.map(function(d){
+    var pc=prevClose(d.casa), v=pc?d.venta/pc-1:null, br=of&&d.casa!=="oficial"?d.venta/of.venta-1:null, sp=d.compra!=null?d.venta-d.compra:null;
+    return{d:d,v:v,br:br,sp:sp};
+  });
+  if(view==="table"){
+    $("list").innerHTML='<div class="tbox"><table><thead><tr><th>Dólar</th><th>Compra</th><th>Venta</th><th>Var.</th><th>Brecha</th><th>Spread</th></tr></thead><tbody>'+
+      rows.map(function(r){return '<tr data-casa="'+r.d.casa+'" style="cursor:pointer"><td><b>'+esc(NAMES[r.d.casa]||r.d.nombre)+'</b></td><td class="num">'+money(r.d.compra)+'</td><td class="num"><b>'+money(r.d.venta)+'</b></td><td class="num '+cls(r.v)+'">'+pct(r.v,2)+'</td><td class="num">'+(r.br==null?"—":pct(r.br))+'</td><td class="num">'+(r.sp==null?"—":money(r.sp))+'</td></tr>'}).join("")+'</tbody></table></div>';
+  } else {
+    $("list").innerHTML='<div class="grid">'+rows.map(function(r){var d=r.d,hasBuy=d.compra!=null;
+      return '<div class="card'+(d.casa==="blue"||d.casa==="oficial"?" main":"")+'" data-casa="'+d.casa+'" role="button" tabindex="0">'+
+        '<div class="name">'+esc(NAMES[d.casa]||d.nombre)+'</div><div class="lbl">'+(hasBuy?"Compra":"")+'</div><div class="lbl">Venta</div>'+
+        '<div class="'+cls(r.v)+'" style="font-size:.85rem;font-weight:600">'+(r.v==null?"":(r.v>0?"▲ ":r.v<0?"▼ ":"")+pct(r.v,2))+'</div>'+
+        '<div class="val num">'+(hasBuy?money(d.compra):"")+'</div><div class="val num">'+money(d.venta)+'</div>'+
+        '<div class="meta"><span>'+(r.br==null?"Referencia":"Brecha "+pct(r.br))+'</span>'+(r.sp!=null?'<span>Spread '+money(r.sp)+'</span>':'')+'<span>'+esc(fmtTime(d.fechaActualizacion))+'</span></div></div>'}).join("")+'</div>';
   }
-  function esc(s) { var d = document.createElement('div'); d.textContent = String(s); return d.innerHTML; }
+}
+function renderCfg(){
+  $("cfg").innerHTML=ORDER.map(function(c){return '<label><input type="checkbox" value="'+c+'"'+(shownCasas.indexOf(c)>-1?" checked":"")+'> '+NAMES[c]+'</label>'}).join("");
+}
+$("cfgBtn").addEventListener("click",function(){var c=$("cfg");c.hidden=!c.hidden;renderCfg()});
+$("cfg").addEventListener("change",function(){shownCasas=[].slice.call($("cfg").querySelectorAll("input:checked")).map(function(i){return i.value});store("dh-show",shownCasas);renderDolar()});
+$("viewSeg").addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;view=b.dataset.v;store("dh-view",view);setSeg("viewSeg","v",view);renderDolar()});
+function setSeg(id,attr,val){[].forEach.call($(id).querySelectorAll("button"),function(b){b.classList.toggle("on",b.dataset[attr]===String(val))})}
+$("list").addEventListener("click",function(e){var c=e.target.closest("[data-casa]");if(!c)return;$("histCasa").value=c.dataset.casa;histCasa=c.dataset.casa;drawChart();$("historico").scrollIntoView()});
+$("list").addEventListener("keydown",function(e){if(e.key==="Enter"){var c=e.target.closest("[data-casa]");if(c)c.click()}});
 
-  function render(data, fromCache) {
-    var items = data.slice().sort(function (a, b) {
-      var ia = ORDER.indexOf(a.casa), ib = ORDER.indexOf(b.casa);
-      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
-    });
-    list.innerHTML = items.map(function (d, i) {
-      var name = NAMES[d.casa] || d.nombre || d.casa;
-      var hasBuy = d.compra != null;
-      return '<div class="card' + (d.casa === 'blue' || d.casa === 'oficial' ? ' main' : '') + '">' +
-        '<div class="name">' + esc(name) + '</div>' +
-        '<div class="lbl">' + (hasBuy ? 'Compra' : '') + '</div><div class="lbl">Venta</div>' +
-        '<div class="sub">' + (d.fechaActualizacion ? esc(new Date(d.fechaActualizacion).toLocaleString('es-AR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' })) : '') + '</div>' +
-        '<div class="val">' + (hasBuy ? money(d.compra) : '') + '</div><div class="val">' + money(d.venta) + '</div>' +
-        '</div>';
-    }).join('');
-    var latest = items.map(function (d) { return d.fechaActualizacion; }).filter(Boolean).sort().pop();
-    upd.textContent = (fromCache ? 'Sin conexión · ' : 'Actualizado · ') +
-      (latest ? new Date(latest).toLocaleString('es-AR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }) : '');
+function loadDolares(){
+  $("upd").textContent="Actualizando…";
+  return get("https://dolarapi.com/v1/dolares","dolares").then(function(r){
+    dolares=r.d.filter(function(d){return d&&d.venta});
+    var latest=dolares.map(function(d){return d.fechaActualizacion}).filter(Boolean).sort().pop();
+    $("upd").textContent=(r.cached?"Sin conexión · ":"Actualizado · ")+(latest?fmtTime(latest):"");
+    renderDolar(); renderConv();
+  }).catch(function(){$("list").innerHTML='<div class="msg down">No pude traer las cotizaciones. Probá de nuevo.</div>';$("upd").textContent="Error"});
+}
+
+/* ---------- histórico ---------- */
+var histCasa="blue", per=store("dh-per")||"30", tipX=null;
+$("histCasa").innerHTML=ORDER.map(function(c){return '<option value="'+c+'">'+NAMES[c]+'</option>'}).join("");
+$("histCasa").value=histCasa;
+$("histCasa").addEventListener("change",function(){histCasa=this.value;drawChart()});
+setSeg("perSeg","p",per);
+$("perSeg").addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;per=b.dataset.p;store("dh-per",per);setSeg("perSeg","p",per);drawChart()});
+function loadHist(){
+  return get("https://api.argentinadatos.com/v1/cotizaciones/dolares","hist").then(function(r){
+    hist={}; r.d.forEach(function(x){ if(!x||!x.casa||x.venta==null)return; (hist[x.casa]=hist[x.casa]||[]).push({fecha:String(x.fecha).slice(0,10),compra:x.compra,venta:+x.venta}) });
+    Object.keys(hist).forEach(function(k){hist[k].sort(function(a,b){return a.fecha<b.fecha?-1:1})});
+    renderDolar(); drawChart();
+  }).catch(function(){$("chartWrap").innerHTML='<div class="msg">No se pudo cargar el histórico.</div>'});
+}
+function drawChart(){
+  var h=hist[histCasa]; if(!h||!h.length){$("chartWrap").innerHTML='<div class="msg">Sin histórico para este dólar.</div>';$("histStats").innerHTML="";return}
+  var from;
+  if(per==="max") from="0000"; else if(per==="ytd") from=new Date().getFullYear()+"-01-01"; else { var d=new Date(); d.setDate(d.getDate()-(+per)); from=iso(d) }
+  var pts=h.filter(function(x){return x.fecha>=from}); if(pts.length<2)pts=h.slice(-2);
+  if(pts.length>900){var step=Math.ceil(pts.length/900),s=[];for(var i=0;i<pts.length;i+=step)s.push(pts[i]);if(s[s.length-1]!==pts[pts.length-1])s.push(pts[pts.length-1]);pts=s}
+  var W=$("chartWrap").clientWidth||600, H=W<560?200:240, pl=4, pr=58, pt=12, pb=22;
+  var vals=pts.map(function(p){return p.venta}), mn=Math.min.apply(null,vals), mx=Math.max.apply(null,vals); if(mx===mn){mx+=1;mn-=1}
+  var pad=(mx-mn)*0.08; mn-=pad; mx+=pad;
+  function X(i){return pl+i/(pts.length-1)*(W-pl-pr)} function Y(v){return pt+(1-(v-mn)/(mx-mn))*(H-pt-pb)}
+  var path=pts.map(function(p,i){return(i?"L":"M")+X(i).toFixed(1)+" "+Y(p.venta).toFixed(1)}).join(" ");
+  var area=path+" L"+X(pts.length-1).toFixed(1)+" "+(H-pb)+" L"+X(0).toFixed(1)+" "+(H-pb)+" Z";
+  var grid="";for(var g=0;g<=3;g++){var v=mn+(mx-mn)*(g/3)+0,y=Y(v);grid+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y.toFixed(1)+'" y2="'+y.toFixed(1)+'" stroke="var(--line)" stroke-width="1"/><text x="'+(W-pr+6)+'" y="'+(y+4).toFixed(1)+'" fill="var(--mut)" font-size="11">'+money(v,v<100?2:0)+'</text>'}
+  var lab="",n=W<560?3:5;for(var k=0;k<n;k++){var idx=Math.round(k/(n-1)*(pts.length-1));lab+='<text x="'+X(idx).toFixed(1)+'" y="'+(H-5)+'" fill="var(--mut)" font-size="11" text-anchor="'+(k===0?"start":k===n-1?"end":"middle")+'">'+dmy(pts[idx].fecha)+'</text>'}
+  var first=pts[0].venta,last=pts[pts.length-1].venta,ch=last/first-1;
+  $("chartWrap").innerHTML='<svg class="chart" viewBox="0 0 '+W+' '+H+'" style="height:'+H+'px" role="img" aria-label="Histórico '+NAMES[histCasa]+'">'+grid+
+    '<path d="'+area+'" fill="var(--acc)" opacity=".12"/><path d="'+path+'" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linejoin="round"/>'+lab+
+    '<line id="cur" y1="'+pt+'" y2="'+(H-pb)+'" stroke="var(--mut)" stroke-dasharray="3 3" visibility="hidden"/><circle id="dot" r="4" fill="var(--acc)" visibility="hidden"/></svg><div class="tip" id="tip" hidden></div>';
+  var svg=$("chartWrap").querySelector("svg");
+  function move(e){var r=svg.getBoundingClientRect(),cx=((e.touches?e.touches[0].clientX:e.clientX)-r.left)*(W/r.width);var i=Math.max(0,Math.min(pts.length-1,Math.round((cx-pl)/(W-pl-pr)*(pts.length-1))));var p=pts[i];
+    var c=$("cur"),dt=$("dot"),t=$("tip");c.setAttribute("x1",X(i));c.setAttribute("x2",X(i));c.setAttribute("visibility","visible");dt.setAttribute("cx",X(i));dt.setAttribute("cy",Y(p.venta));dt.setAttribute("visibility","visible");
+    t.hidden=false;t.innerHTML=dmy(p.fecha)+" · <b>"+money(p.venta,2)+"</b>";t.style.left=Math.max(60,Math.min(r.width-60,X(i)*r.width/W))+"px"}
+  function leave(){$("cur").setAttribute("visibility","hidden");$("dot").setAttribute("visibility","hidden");$("tip").hidden=true}
+  svg.addEventListener("mousemove",move);svg.addEventListener("touchmove",move,{passive:true});svg.addEventListener("touchstart",move,{passive:true});svg.addEventListener("mouseleave",leave);svg.addEventListener("touchend",leave);
+  $("histStats").innerHTML='<span>Variación <b class="'+cls(ch)+'">'+pct(ch)+'</b></span><span>Mínimo <b>'+money(Math.min.apply(null,vals),2)+'</b></span><span>Máximo <b>'+money(Math.max.apply(null,vals),2)+'</b></span><span>Último <b>'+money(last,2)+'</b> ('+dmy(pts[pts.length-1].fecha)+')</span>';
+}
+var rz;window.addEventListener("resize",function(){clearTimeout(rz);rz=setTimeout(drawChart,150)});
+
+/* ---------- conversor ---------- */
+function renderConv(){
+  var a=parseNum($("cAmt").value), cur=$("cCur").value, out=[];
+  if(cur==="USD"||cur==="ARS"){
+    dolares.slice().sort(function(x,y){return ORDER.indexOf(x.casa)-ORDER.indexOf(y.casa)}).forEach(function(d){
+      var r=cur==="USD"?(d.compra!=null?d.compra:d.venta):d.venta; if(!r)return;
+      out.push('<div><small>'+esc(NAMES[d.casa]||d.nombre)+' · '+money(r,2)+'</small><b class="num">'+(cur==="USD"?money(a*r,2):"US$ "+nf(a/r,2))+'</b></div>')});
+  } else {
+    var f=fxRates[cur]; if(f){ out.push('<div><small>Oficial compra · '+money(f.compra,2)+'</small><b class="num">'+money(a*f.compra,2)+'</b></div>'); out.push('<div><small>Oficial venta · '+money(f.venta,2)+'</small><b class="num">'+money(a*f.venta,2)+'</b></div>') }
   }
+  $("cRes").innerHTML=out.join("")||'<div class="msg">Sin cotizaciones.</div>';
+}
+$("cAmt").addEventListener("input",renderConv);$("cCur").addEventListener("change",renderConv);
 
-  function load() {
-    upd.textContent = 'Actualizando…';
-    fetch(API, { cache: 'no-store' })
-      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then(function (data) {
-        try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {}
-        render(data, false);
-      })
-      .catch(function () {
-        var cached = null;
-        try { cached = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
-        if (cached) { render(cached, true); }
-        else { list.innerHTML = '<div class="msg err">No pude traer las cotizaciones. Probá de nuevo.</div>'; upd.textContent = 'Error'; }
-      });
-  }
+/* ---------- otras monedas ---------- */
+var FXN={EUR:"Euro",BRL:"Real",CLP:"Peso chileno",UYU:"Peso uruguayo",USD:"Dólar oficial"};
+function loadFx(){
+  return get("https://dolarapi.com/v1/cotizaciones","fx").then(function(r){
+    fxRates={}; r.d.forEach(function(x){if(x&&x.moneda)fxRates[x.moneda]=x});
+    var list=Object.keys(fxRates).filter(function(k){return k!=="USD"});
+    $("fx").innerHTML=list.length?'<div class="tbox"><table><thead><tr><th>Moneda</th><th>Compra</th><th>Venta</th><th>En dólares</th></tr></thead><tbody>'+list.map(function(k){var x=fxRates[k],u=fxRates.USD;return '<tr><td><b>'+esc(FXN[k]||x.nombre||k)+'</b></td><td class="num">'+money(x.compra,2)+'</td><td class="num"><b>'+money(x.venta,2)+'</b></td><td class="num">'+(u?"US$ "+nf(x.venta/u.venta,4):"—")+'</td></tr>'}).join("")+'</tbody></table></div>':'<div class="msg">Sin datos.</div>';
+    renderConv();
+  }).catch(function(){$("fx").innerHTML='<div class="msg">No se pudieron cargar otras monedas.</div>'});
+}
 
-  document.getElementById('btn').addEventListener('click', load);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) load(); });
-  load();
+/* ---------- cripto ---------- */
+function loadUsdt(){
+  return get("https://criptoya.com/api/usdt/ars/1","usdt").then(function(r){
+    var rows=Object.keys(r.d).map(function(k){var x=r.d[k]||{};return{ex:k,ask:+(x.totalAsk||x.ask),bid:+(x.totalBid||x.bid)}}).filter(function(x){return x.ask>0});
+    if(!rows.length)throw 0;
+    rows.sort(function(a,b){return a.ask-b.ask});
+    var bestBid=Math.max.apply(null,rows.map(function(x){return x.bid||0}));
+    $("usdt").innerHTML='<table><thead><tr><th>Exchange</th><th>Comprás a</th><th>Vendés a</th></tr></thead><tbody>'+rows.slice(0,15).map(function(x,i){return '<tr><td>'+esc(x.ex)+'</td><td class="num'+(i===0?" best":"")+'">'+money(x.ask,2)+'</td><td class="num'+(x.bid===bestBid?" best":"")+'">'+(x.bid?money(x.bid,2):"—")+'</td></tr>'}).join("")+'</tbody></table>';
+  }).catch(function(){$("usdt").innerHTML='<div class="msg">No se pudo cargar el USDT por exchange.</div>'});
+}
+function loadCoins(){
+  return get("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana&vs_currencies=usd&include_24hr_change=true","coins").then(function(r){
+    var N={bitcoin:"Bitcoin",ethereum:"Ethereum",solana:"Solana"}, cr=dolares.filter(function(d){return d.casa==="cripto"})[0];
+    $("coins").innerHTML=Object.keys(N).filter(function(k){return r.d[k]}).map(function(k){var x=r.d[k],c=x.usd_24h_change/100;return '<div class="kpi"><small>'+N[k]+'</small><b class="num">US$ '+nf(x.usd,x.usd<1000?2:0)+'</b><span class="'+cls(c)+'">'+pct(c)+' 24 h</span>'+(cr?'<span> · '+money(x.usd*cr.venta,0)+'</span>':'')+'</div>'}).join("");
+  }).catch(function(){$("coins").innerHTML=""});
+}
 
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
-  }
+/* ---------- plazo fijo ---------- */
+var pfData=[];
+function loadPf(){
+  return get("https://api.argentinadatos.com/v1/finanzas/tasas/plazoFijo","pf").then(function(r){pfData=r.d.filter(function(x){return x&&(x.tnaClientes||x.tnaNoClientes)});renderPf()})
+    .catch(function(){$("pf").innerHTML='<div class="msg">No se pudieron cargar las tasas.</div>'});
+}
+function renderPf(){
+  if(!pfData.length){$("pf").innerHTML='<div class="msg">Sin tasas.</div>';return}
+  var a=parseNum($("pfAmt").value), d=+$("pfDays").value;
+  var rows=pfData.map(function(x){var t=+(x.tnaClientes||x.tnaNoClientes);if(t>1)t=t/100;return{e:x.entidad,t:t,nc:x.tnaNoClientes?(+x.tnaNoClientes>1?x.tnaNoClientes/100:+x.tnaNoClientes):null,url:x.enlace}}).sort(function(p,q){return q.t-p.t});
+  $("pf").innerHTML='<table><thead><tr><th>Banco</th><th>TNA</th><th>TEA</th><th>Cobrás en '+d+' días</th></tr></thead><tbody>'+rows.map(function(x,i){var tea=Math.pow(1+x.t*30/365,365/30)-1,int=a*x.t*d/365;
+    return '<tr><td>'+(x.url?'<a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.e)+'</a>':esc(x.e))+'</td><td class="num'+(i===0?" best":"")+'">'+nf(x.t*100,2)+'%</td><td class="num">'+nf(tea*100,1)+'%</td><td class="num">+'+money(int,0)+'</td></tr>'}).join("")+'</tbody></table>';
+}
+$("pfAmt").addEventListener("input",renderPf);$("pfDays").addEventListener("change",renderPf);
+$("pfAmt").addEventListener("blur",function(){var n=parseNum(this.value);if(n)this.value=nf(n,0)});
+
+/* ---------- índices ---------- */
+function loadIdx(){
+  var out={};
+  function card(k,html){out[k]=html;$("idx").innerHTML=["rp","inf","ia","uva"].filter(function(x){return out[x]}).map(function(x){return out[x]}).join("")}
+  get("https://api.argentinadatos.com/v1/finanzas/indices/riesgo-pais/ultimo","rp").then(function(r){card("rp",'<div class="kpi"><small>Riesgo país</small><b class="num">'+nf(r.d.valor,0)+' pb</b><span>'+dmy(r.d.fecha)+'</span></div>')}).catch(function(){});
+  get("https://api.argentinadatos.com/v1/finanzas/indices/inflacion","inf").then(function(r){
+    var a=r.d.slice().sort(function(x,y){return x.fecha<y.fecha?-1:1}), l=a[a.length-1], p=a[a.length-2];
+    card("inf",'<div class="kpi"><small>Inflación mensual</small><b class="num">'+nf(l.valor,1)+'%</b><span>'+MES[+l.fecha.slice(5,7)-1]+" "+l.fecha.slice(0,4)+(p?' · mes anterior '+nf(p.valor,1)+'%':'')+'</span></div>');
+    var last=a.slice(-12), m=Math.max.apply(null,last.map(function(x){return x.valor}))||1;
+    $("inflBars").innerHTML=last.map(function(x){return '<div><em>'+nf(x.valor,1)+'</em><i style="height:'+(x.valor/m*95).toFixed(0)+'px"></i><span>'+MES[+x.fecha.slice(5,7)-1]+'</span></div>'}).join("");
+    $("inflPanel").hidden=false;
+    var acc=last.reduce(function(s,x){return s*(1+x.valor/100)},1)-1;
+    if(last.length===12) card("ia",'<div class="kpi"><small>Inflación últimos 12 meses</small><b class="num">'+nf(acc*100,1)+'%</b><span>acumulada</span></div>');
+  }).catch(function(){});
+  get("https://api.argentinadatos.com/v1/finanzas/indices/uva","uva").then(function(r){var a=r.d,l=a[a.length-1];if(a.length>1&&a[0].fecha>l.fecha)l=a[0];card("uva",'<div class="kpi"><small>Valor UVA</small><b class="num">'+money(l.valor,2)+'</b><span>'+dmy(l.fecha)+'</span></div>')}).catch(function(){});
+  setTimeout(function(){if(!$("idx").querySelector(".kpi"))$("idx").innerHTML='<div class="msg">No se pudieron cargar los índices.</div>'},12000);
+}
+
+/* ---------- navegación ---------- */
+var secs=["dolar","historico","conversor","monedas","cripto","tasas","indices"];
+var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){[].forEach.call($("nav").querySelectorAll("a"),function(a){var on=a.getAttribute("href")==="#"+e.target.id;a.classList.toggle("on",on);if(on&&a.scrollIntoView)a.parentNode.scrollTo({left:a.offsetLeft-16,behavior:"smooth"})})}})},{rootMargin:"-45% 0px -50% 0px"});
+secs.forEach(function(s){io.observe($(s))});
+
+function loadAll(){ loadDolares().then(function(){loadCoins()}); loadHist(); loadFx(); loadUsdt(); loadPf(); loadIdx() }
+$("btn").addEventListener("click",loadAll);
+setSeg("viewSeg","v",view);
+var lastLoad=Date.now();
+document.addEventListener("visibilitychange",function(){if(!document.hidden&&Date.now()-lastLoad>60000){lastLoad=Date.now();loadDolares();loadUsdt()}});
+loadAll();
+if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
 })();
 </script>
 </body>

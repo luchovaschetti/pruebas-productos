@@ -7,7 +7,7 @@ Prototipos de productos propios. Se publica con GitHub Pages desde la carpeta `/
 | Tilde (nombre provisorio) | `docs/tilde/` | Lee facturas argentinas (QR de ARCA + texto del PDF), valida CUIT e importes y exporta a Excel. Todo corre en el navegador, sin backend. |
 | Tilde Ganancias | `docs/ganancias/` | Clasifica las facturas del año por rubro del F.572, controla que estén a tu nombre y deja los datos listos para copiar en SiRADIG. |
 | Tilde Tarjetas | `docs/tarjetas/` | Lee resúmenes de tarjeta (PDF, Excel, CSV o foto) de varias tarjetas a la vez: vencimientos, saldo a pagar, consumos por categoría, suscripciones, impuestos, cuotas futuras y movimientos sin clasificar. Exporta a Excel. Todo corre en el navegador. |
-| Dólar hoy | `docs/dolar/` | PWA con las cotizaciones del dólar (DolarApi.com), instalable en el iPhone desde Safari. |
+| Dólar hoy | `docs/dolar/` | PWA del dólar: cotizaciones con variación, brecha y spread, histórico con gráfico, conversor, otras monedas, USDT por exchange, cripto, plazos fijos por banco e índices (riesgo país, inflación, UVA). Datos de DolarApi, ArgentinaDatos, CriptoYa y CoinGecko. Instalable en el iPhone desde Safari. |
 | Teleprompter | `docs/teleprompter/` | Pegás un texto largo y se abre el teleprompter, que escucha el micrófono (Web Speech API) y desplaza el texto según lo que vas diciendo. Modo manual de velocidad fija como alternativa. Todo corre en el navegador. |
 | Hola | `docs/hola/` | Página de prueba estática, para comparar GitHub Pages con Cloudflare Pages. |
 
