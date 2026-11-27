@@ -424,12 +424,13 @@ const el = {
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const KEY = 'teleprompter.v1';
 const defSize = Math.round(Math.min(64, Math.max(30, window.innerWidth / 17)));
-const DEF = { text: '', mode: SR ? 'voice' : 'manual', lang: 'es-AR', size: defSize, speed: 4, line: '0.38',
+const DEF = { text: '', mode: 'voice', lang: 'es-AR', size: defSize, speed: 4, line: '0.38',
               align: 'left', theme: 'dark', mirror: false, fs: true };
 let cfg = Object.assign({}, DEF);
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
-if (!SR && cfg.mode === 'voice') cfg.mode = 'manual';
-function save() { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) {} }
+let userMode = cfg.mode === 'manual' ? 'manual' : 'voice';   // lo que eligió la persona; cfg.mode es el modo efectivo de esta sesión
+function save() { try { localStorage.setItem(KEY, JSON.stringify(Object.assign({}, cfg, { mode: userMode }))); } catch (e) {} }
+const embedded = () => typeof window.claude !== 'undefined';
 
 const SAMPLE = `Buenas tardes a todos y gracias por estar acá. [pausa] Hoy quiero contarles en pocas palabras cómo trabajamos y hacia dónde vamos. Empezamos hace unos años con una idea muy simple: que las cosas importantes se entiendan a la primera. Desde entonces aprendimos que hablar claro es más difícil que hablar mucho.
 
@@ -446,26 +447,30 @@ function updateStats() {
 }
 function syncMenu() {
   el.script.value = cfg.text;
-  $('#m' + (cfg.mode === 'voice' ? 'Voice' : 'Manual')).checked = true;
+  const eff = (userMode === 'voice' && !(SR || DICT)) ? 'manual' : userMode;
+  $('#m' + (eff === 'voice' ? 'Voice' : 'Manual')).checked = true;
   $('#lang').value = cfg.lang; $('#size').value = cfg.size; $('#speed').value = cfg.speed;
   $('#line').value = cfg.line; $('#align').value = cfg.align; $('#theme').value = cfg.theme;
   $('#mirror').checked = cfg.mirror; $('#fs').checked = cfg.fs;
   $('#sizeVal').textContent = cfg.size + ' px'; $('#speedVal').textContent = cfg.speed;
-  $('#optSpeed').hidden = cfg.mode !== 'manual'; $('#optLang').hidden = cfg.mode !== 'voice';
+  $('#optSpeed').hidden = eff !== 'manual'; $('#optLang').hidden = eff !== 'voice';
   applyTheme(); updateStats();
 }
-function initMenu() {
-  if (!SR) {
-    $('#mVoice').disabled = true;
-    const n = $('#supportNote'); n.hidden = false;
+function refreshSupport() {
+  const ok = !!(SR || DICT), n = $('#supportNote');
+  $('#mVoice').disabled = !ok;
+  if (!ok) {
+    n.hidden = false;
     n.textContent = 'Este navegador no permite reconocimiento de voz, así que no puede seguir lo que decís. Usá Chrome o Edge (PC y Android) para el modo automático, o seguí con velocidad fija.';
-  } else if (!window.isSecureContext) {
-    const n = $('#supportNote'); n.hidden = false;
-    n.textContent = 'Para usar el micrófono la página tiene que abrirse por https.';
-  }
+  } else if (!window.isSecureContext && !DICT) {
+    n.hidden = false; n.textContent = 'Para usar el micrófono la página tiene que abrirse por https.';
+  } else n.hidden = true;
   syncMenu();
+}
+function initMenu() {
+  refreshSupport();
   el.script.addEventListener('input', () => { cfg.text = el.script.value; save(); updateStats(); });
-  document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', () => { cfg.mode = r.value; save(); syncMenu(); }));
+  document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', () => { userMode = r.value; cfg.mode = r.value; save(); syncMenu(); }));
   const bind = (id, key, conv = v => v) => $(id).addEventListener('input', e => { cfg[key] = conv(e.target.type === 'checkbox' ? e.target.checked : e.target.value); save(); syncMenu(); });
   bind('#lang', 'lang'); bind('#size', 'size', Number); bind('#speed', 'speed', Number); bind('#line', 'line');
   bind('#align', 'align'); bind('#theme', 'theme'); bind('#mirror', 'mirror'); bind('#fs', 'fs');
@@ -610,7 +615,28 @@ function showOverlay({ title, text, actions, count }) {
 function hideOverlay() { el.overlay.hidden = true; el.overlay.textContent = ''; }
 
 /* ---------- Reconocimiento de voz ---------- */
+// Dos motores: el dictado de Claude (cuando la página corre como artifact) y la Web Speech API del navegador.
 let rec = null, restartTimer = 0, fastFails = 0, sessionStart = 0, liveTimer = 0;
+let engine = 'webspeech', DICT = null, dFinal = '', dPartial = '', dictWired = false;
+
+function wireDictation(d) {
+  if (!d || dictWired) return;
+  dictWired = true; DICT = d;
+  d.onPartial(({ text }) => { dPartial = text || ''; if (engine === 'dictation' && wantListening) handleTranscript((dFinal + ' ' + dPartial).trim()); });
+  d.onFinal(({ text }) => { dFinal = (dFinal + (text || '')).slice(-300); dPartial = ''; if (engine === 'dictation' && wantListening) handleTranscript(dFinal.trim()); });
+  d.onState(({ state, reason }) => {
+    if (engine !== 'dictation' || !stageOpen || !wantListening) return;
+    if (state === 'starting') return setStatus('asking');
+    if (state === 'listening') return setStatus('listening');
+    if (state === 'idle') {
+      wantListening = false; updatePlayBtn();
+      if (reason === 'not_granted') return micProblem('dictation_denied');
+      if (reason === 'unavailable') return micProblem('dictation_unavailable');
+      if (reason === 'upstream_error') return micProblem('unstable');
+      setStatus('paused', reason === 'rate_limited' ? 'Esperá un momento' : 'En pausa');
+    }
+  });
+}
 
 async function ensureMic() {
   if (!window.isSecureContext) return 'insecure';
@@ -623,9 +649,15 @@ async function ensureMic() {
 }
 function micProblem(name) {
   const back = { label: 'Volver al menú', fn: () => exitStage() };
-  const manual = { label: 'Seguir con velocidad fija', fn: () => { cfg.mode = 'manual'; save(); hideOverlay(); startManual(); } };
+  const manual = { label: 'Seguir con velocidad fija', fn: () => { cfg.mode = 'manual'; hideOverlay(); startManual(); } };
   const retry = { label: 'Probar de nuevo', primary: true, fn: () => { hideOverlay(); startVoice(); } };
   setStatus('error');
+  if (name === 'dictation_denied')
+    return showOverlay({ title: 'Dictado desactivado', text: 'Este artifact no tiene permiso para usar el dictado. Activalo en el menú Permisos del artifact y probá de nuevo.', actions: [retry, manual, back] });
+  if (name === 'dictation_lang')
+    return showOverlay({ title: 'Idioma no disponible', text: 'El dictado de Claude no ofrece ese idioma. Podés probar con el idioma de tu cuenta.', actions: [{ label: 'Probar con el idioma de mi cuenta', primary: true, fn: () => { hideOverlay(); startDictation(false); } }, manual, back] });
+  if (name === 'dictation_unavailable')
+    return showOverlay({ title: 'Dictado no disponible acá', text: 'El dictado de Claude no está disponible en esta ventana (por ejemplo, en una app instalada). Probá abrir el teleprompter en Chrome o seguí con velocidad fija.', actions: [manual, back] });
   if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError' || name === 'not-allowed' || name === 'service-not-allowed')
     return showOverlay({ title: 'Falta permiso del micrófono', text: 'El navegador bloqueó el acceso. Tocá el candado (o el ícono de ajustes) junto a la dirección, elegí Micrófono → Permitir, y probá de nuevo.', actions: [retry, manual, back] });
   if (name === 'NotFoundError' || name === 'DevicesNotFoundError' || name === 'audio-capture')
@@ -638,9 +670,30 @@ function micProblem(name) {
     return showOverlay({ title: 'El reconocimiento se corta', text: 'No logro mantener la escucha. Revisá tu conexión y el micrófono, o seguí con velocidad fija.', actions: [retry, manual, back] });
   return showOverlay({ title: 'No pude escuchar', text: 'Algo falló con el micrófono (' + name + ').', actions: [retry, manual, back] });
 }
-async function startVoice() {
-  if (!SR) return micProblem('unsupported');
+
+// Importante: con el dictado de Claude, start() tiene que llamarse en el mismo instante del clic o la tecla.
+function startVoice() {
   if (!P.S.length) { cfg.mode = 'manual'; return startManual(); }
+  if (DICT) return startDictation(true);
+  return startWebSpeech();
+}
+function startDictation(withLang) {
+  engine = 'dictation'; wantListening = true; dFinal = ''; dPartial = '';
+  setStatus('asking'); showBar(); updatePlayBtn();
+  DICT.start(withLang ? { language: cfg.lang.slice(0, 2) } : undefined).catch(e => {
+    const c = e && e.code;
+    if (c === 'stopped') return;
+    wantListening = false; updatePlayBtn();
+    if (c === 'not_granted') return micProblem('dictation_denied');
+    if (c === 'dismissed') return setStatus('paused');
+    if (c === 'unavailable') return micProblem(withLang ? 'dictation_lang' : 'dictation_unavailable');
+    if (c === 'rate_limited') return setStatus('paused', 'Esperá un momento');
+    micProblem('unstable');
+  });
+}
+async function startWebSpeech() {
+  engine = 'webspeech';
+  if (!SR) return micProblem('unsupported');
   setStatus('asking'); showBar();
   const r = await ensureMic();
   if (!stageOpen) return;
@@ -650,7 +703,7 @@ async function startVoice() {
 }
 function startRec() {
   clearTimeout(restartTimer);
-  if (!wantListening || !stageOpen) return;
+  if (!wantListening || !stageOpen || engine !== 'webspeech') return;
   if (rec) { rec.onstart = rec.onresult = rec.onerror = rec.onend = null; try { rec.abort(); } catch (e) {} }
   rec = new SR();
   rec.lang = cfg.lang; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
@@ -675,14 +728,22 @@ function startRec() {
 }
 function stopRec() {
   wantListening = false; clearTimeout(restartTimer);
+  if (engine === 'dictation') { try { if (DICT) DICT.stop().catch(() => {}); } catch (e) {} return; }
   if (rec) { rec.onstart = rec.onresult = rec.onerror = rec.onend = null; try { rec.abort(); } catch (e) {} rec = null; }
 }
-function resetRec() { tState = { miss: 0, far: null }; if (wantListening) startRec(); }
+function resetRec() {
+  tState = { miss: 0, far: null };
+  if (engine === 'dictation') { dFinal = ''; dPartial = ''; return; }
+  if (wantListening) startRec();
+}
 function onResult(ev) {
-  fastFails = 0;
   let txt = '';
   for (let i = Math.max(0, ev.results.length - 3); i < ev.results.length; i++) txt += ' ' + ev.results[i][0].transcript;
-  txt = txt.trim(); if (!txt) return;
+  handleTranscript(txt);
+}
+function handleTranscript(txt) {
+  fastFails = 0;
+  txt = (txt || '').trim(); if (!txt) return;
   const w = txt.split(/\s+/);
   el.liveTxt.textContent = w.slice(-9).join(' '); el.live.classList.add('show');
   clearTimeout(liveTimer); liveTimer = setTimeout(() => el.live.classList.remove('show'), 2800);
@@ -756,21 +817,27 @@ let wl = null;
 async function lockScreen() { try { if ('wakeLock' in navigator && !wl) { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); } } catch (e) {} }
 function unlockScreen() { try { if (wl) wl.release(); } catch (e) {} wl = null; }
 
-async function start() {
+function start() {
   const text = el.script.value.trim();
   if (!text) { el.script.classList.remove('shake'); void el.script.offsetWidth; el.script.classList.add('shake'); el.script.focus(); return; }
   cfg.text = el.script.value; save();
+  cfg.mode = (userMode === 'voice' && !(DICT || SR)) ? 'manual' : userMode;
   build(cfg.text);
   el.setup.hidden = true; el.stage.hidden = false; stageOpen = true; finished = false;
   el.stage.classList.toggle('manual', cfg.mode === 'manual');
   window.scrollTo(0, 0);
-  try { history.pushState({ tp: 1 }, ''); } catch (e) {}
+  if (!embedded()) { try { history.pushState({ tp: 1 }, ''); } catch (e) {} }
   layout(); curSpan = 0; pos = 0; tState = { miss: 0, far: null };
   paint(0); setPos(0, { snap: true }); el.viewport.scrollTop = 0; curY = 0;
   hideOverlay(); showBar(); lockScreen();
   lastTs = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(tick);
-  if (cfg.fs) { const perm = await micGranted(); if (perm || cfg.mode === 'manual') tryFullscreen(true); }
+  // Sin esperar nada antes: el dictado de Claude exige que se inicie en el mismo clic.
   if (cfg.mode === 'voice') startVoice(); else startManual();
+  if (cfg.fs) maybeFullscreen();
+}
+async function maybeFullscreen() {
+  const perm = await micGranted();
+  if (perm || cfg.mode === 'manual' || engine === 'dictation') tryFullscreen(true);
 }
 async function micGranted() {
   try { const r = await navigator.permissions.query({ name: 'microphone' }); return r.state === 'granted'; } catch (e) { return false; }
@@ -812,7 +879,7 @@ function initStage() {
   window.addEventListener('resize', () => { if (!stageOpen) return; layout(); targetY = cfg.mode === 'voice' ? yFor(curSpan) : Math.min(targetY, Math.max(0, el.viewport.scrollHeight - el.viewport.clientHeight)); snap = true; });
   document.addEventListener('visibilitychange', () => {
     if (!stageOpen) return;
-    if (document.visibilityState === 'visible') { lockScreen(); if (wantListening) startRec(); }
+    if (document.visibilityState === 'visible') { lockScreen(); if (wantListening && engine === 'webspeech') startRec(); }
   });
   document.addEventListener('fullscreenchange', () => { if (stageOpen) { layout(); snap = true; targetY = cfg.mode === 'voice' ? yFor(curSpan) : targetY; } });
   document.addEventListener('keydown', e => {
@@ -833,6 +900,11 @@ function initStage() {
 initMenu();
 initStage();
 if (!SR) $('#mVoice').title = 'Tu navegador no permite reconocimiento de voz';
+try {   // Cuando la página corre como artifact de Claude, el dictado de Claude reemplaza al micrófono del navegador
+  if (embedded() && typeof window.claude.use === 'function') {
+    window.claude.use('dictation').then(d => { if (d) { wireDictation(d); refreshSupport(); } }).catch(() => {});
+  }
+} catch (e) {}
 })();
 </script>
 </body>
