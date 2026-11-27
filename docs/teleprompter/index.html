@@ -617,7 +617,7 @@ function hideOverlay() { el.overlay.hidden = true; el.overlay.textContent = ''; 
 /* ---------- Reconocimiento de voz ---------- */
 // Dos motores: el dictado de Claude (cuando la página corre como artifact) y la Web Speech API del navegador.
 let rec = null, restartTimer = 0, fastFails = 0, sessionStart = 0, liveTimer = 0;
-let engine = 'webspeech', DICT = null, dFinal = '', dPartial = '', dictWired = false;
+let engine = 'webspeech', DICT = null, dFinal = '', dPartial = '', dictWired = false, netErrs = 0;
 
 function wireDictation(d) {
   if (!d || dictWired) return;
@@ -664,6 +664,8 @@ function micProblem(name) {
     return showOverlay({ title: 'No encuentro un micrófono', text: 'Conectá o activá un micrófono y probá de nuevo.', actions: [retry, manual, back] });
   if (name === 'insecure' || name === 'unsupported')
     return showOverlay({ title: 'No se puede usar el micrófono acá', text: 'Hace falta abrir la página por https en un navegador compatible (Chrome o Edge).', actions: [manual, back] });
+  if (name === 'network')
+    return showOverlay({ title: 'El reconocimiento de voz no responde', text: 'El servicio de voz del navegador no está disponible desde acá. En una app de escritorio instalada suele no funcionar. Probá abrir el teleprompter en Chrome, o seguí con velocidad fija.', actions: [retry, manual, back] });
   if (name === 'language-not-supported')
     return showOverlay({ title: 'Idioma no disponible', text: 'Este navegador no reconoce ese idioma. Probá con otro en el menú.', actions: [back] });
   if (name === 'unstable')
@@ -699,7 +701,7 @@ async function startWebSpeech() {
   if (!stageOpen) return;
   if (r !== 'ok') return micProblem(r);
   if (cfg.fs) tryFullscreen(true);
-  fastFails = 0; wantListening = true; startRec(); updatePlayBtn();
+  fastFails = 0; netErrs = 0; wantListening = true; startRec(); updatePlayBtn();
 }
 function startRec() {
   clearTimeout(restartTimer);
@@ -712,7 +714,10 @@ function startRec() {
   rec.onerror = e => {
     const er = e.error;
     if (er === 'no-speech' || er === 'aborted') return;
-    if (er === 'network') { setStatus('retry', 'Sin conexión de voz…'); return; }
+    if (er === 'network') {
+      if (++netErrs >= 3) { wantListening = false; updatePlayBtn(); return micProblem('network'); }
+      setStatus('retry', 'Sin conexión de voz…'); return;
+    }
     if (er === 'not-allowed' || er === 'service-not-allowed' || er === 'audio-capture' || er === 'language-not-supported') {
       wantListening = false; micProblem(er);
     }
@@ -742,7 +747,7 @@ function onResult(ev) {
   handleTranscript(txt);
 }
 function handleTranscript(txt) {
-  fastFails = 0;
+  fastFails = 0; netErrs = 0;
   txt = (txt || '').trim(); if (!txt) return;
   const w = txt.split(/\s+/);
   el.liveTxt.textContent = w.slice(-9).join(' '); el.live.classList.add('show');
