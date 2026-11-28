@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Copiloto">
+<meta name="theme-color" content="#0d0f13">
+<title>Copiloto de reuniones</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d0f13'/%3E%3Cpath d='M20 34a12 12 0 0 0 24 0M32 14v20' stroke='%235eead4' stroke-width='5' stroke-linecap='round' fill='none'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#0d0f13;--panel:#151922;--line:#232938;--fg:#eef1f6;--mut:#8b94a5;--acc:#5eead4;--warn:#fbbf24;--err:#ff7b7b;--fs:22px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 -apple-system,system-ui,sans-serif;height:100%}
+body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);flex:none}
+header b{font-size:15px}.sp{flex:1}
+.chip{font-size:12px;padding:2px 9px;border-radius:99px;border:1px solid var(--line);color:var(--mut);white-space:nowrap}
+.chip.ok{color:var(--acc);border-color:#1f5a52}.chip.warn{color:var(--warn);border-color:#6b5316}.chip.err{color:var(--err);border-color:#6a2b2b}
+button{background:#1b2130;color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:9px 13px;font:inherit;cursor:pointer}
+button.pri{background:var(--acc);color:#04201c;border-color:var(--acc);font-weight:700}
+button.stop{background:#3a1717;border-color:#6a2b2b;color:#ffb3b3}
+button:disabled{opacity:.5}
+.scroll{flex:1;overflow:auto;padding:12px 14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+h2{font-size:11.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--mut);margin:0 0 8px;font-weight:600}
+label{display:block;font-size:12.5px;color:var(--mut);margin:9px 0 3px}
+textarea,input[type=text],input[type=password],select{width:100%;background:#0f131a;color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font:inherit;font-size:16px}
+textarea{resize:vertical}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>.g{flex:1 1 140px;min-width:0}
+.note{font-size:12.5px;color:var(--mut);margin:6px 0 0}
+.chk{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--mut);margin-top:10px}
+#lvl{height:5px;background:#0f131a;border-radius:9px;overflow:hidden;margin-bottom:6px}#lvl i{display:block;height:100%;width:0;background:var(--acc);transition:width .1s}
+#heard{font-size:13px;color:var(--mut);min-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ans{font-size:var(--fs);line-height:1.38}
+#ans .q{font-size:13px;color:var(--mut);margin-bottom:8px}
+#ans p{margin:0 0 .6em}#ans b.h{background:rgba(94,234,212,.14);border-radius:4px;padding:0 3px;color:#fff}
+#ans .err{color:var(--err);font-size:16px}
+#ans.cur .body::after{content:"▍";color:var(--acc)}
+.empty{color:var(--mut);font-size:17px;text-align:center;margin-top:8vh;padding:0 10px}
+.old details{margin:8px 0;font-size:14px;color:#b7bfcc}.old .body{font-size:16px;margin-top:6px}
+.dock{flex:none;border-top:1px solid var(--line);padding:8px 12px;background:#10131a}
+.chips button{padding:6px 11px;font-size:14px;border-radius:99px}
+.hide{display:none!important}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#2a2f3d;border:1px solid #3b4560;padding:9px 14px;border-radius:10px;max-width:92vw;z-index:9;display:none}
+</style>
+</head>
+<body>
+<header>
+  <b>Copiloto</b><span id="st" class="chip">Detenido</span><span class="sp"></span>
+  <button id="fm">A−</button><button id="fp">A+</button>
+</header>
+
+<div id="setup" class="scroll">
+  <div class="card">
+    <h2>Contexto</h2>
+    <textarea id="ctx" style="min-height:120px" placeholder="Quién sos, de qué es la reunión, CV, números, temas…"></textarea>
+    <label for="goal">Tu pedido corto</label>
+    <input id="goal" type="text" placeholder="Ej: respuestas breves con ejemplos de liderazgo">
+  </div>
+  <div class="card">
+    <h2>Claves (se guardan solo en este teléfono)</h2>
+    <label for="dg">Deepgram API key (transcribe el audio)</label>
+    <input id="dg" type="password" autocomplete="off" placeholder="Pegá tu key de Deepgram">
+    <label for="an">Anthropic API key (Claude)</label>
+    <input id="an" type="password" autocomplete="off" placeholder="sk-ant-…">
+    <div class="row">
+      <div class="g"><label for="lang">Idioma</label><select id="lang"><option value="multi">Español + inglés</option><option value="es">Español</option><option value="en">Inglés</option></select></div>
+      <div class="g"><label for="model">Modelo</label><select id="model"><option value="claude-haiku-5-5">Rápido</option><option value="claude-sonnet-5-5">Mejor respuesta</option></select></div>
+    </div>
+    <label class="chk"><input type="checkbox" id="remember"> <span>Recordar las claves y el contexto en este teléfono.</span></label>
+    <p class="note">El audio del micrófono va a Deepgram y el texto a Anthropic, directo desde Safari. No hay servidor intermedio. Usalo solo donde se permita transcribir.</p>
+  </div>
+  <button id="bGo" class="pri" style="width:100%;padding:13px">Empezar a escuchar</button>
+  <p class="note" style="text-align:center">Tip: en Safari, Compartir → “Agregar a pantalla de inicio” la abre a pantalla completa.</p>
+</div>
+
+<div id="live" class="hide" style="display:flex;flex-direction:column;flex:1;min-height:0">
+  <div class="scroll" id="main">
+    <div class="card" style="padding:8px 12px"><div id="lvl"><i></i></div><div id="heard">Esperando audio…</div></div>
+    <div id="ans"><div class="empty">Dejá el teléfono cerca de los parlantes de la compu. Con cada pausa te propongo qué decir.</div></div>
+    <div id="old" class="old"></div>
+  </div>
+  <div class="dock">
+    <div class="row chips" style="margin-bottom:8px">
+      <button data-i="Más corto">Más corto</button>
+      <button data-i="Dame otro ejemplo distinto">Otro ejemplo</button>
+      <button data-i="Dame una pregunta inteligente para devolver">Preguntar yo</button>
+    </div>
+    <div class="row">
+      <button id="bNow" class="pri">Responder ahora</button>
+      <select id="trig" style="width:auto;flex:1"><option value="always">Cada pausa</option><option value="question">Solo preguntas</option><option value="manual">Solo si lo pido</option></select>
+      <button id="bStop" class="stop">Detener</button>
+    </div>
+  </div>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const inl = t => t.replace(/\*\*(.+?)\*\*/g, '<b class="h">$1</b>');
+  const md = s => esc(s).split('\n').filter(x => x.trim()).map(x => '<p>' + inl(x) + '</p>').join('');
+  const LS = 'copiloto.movil.v1';
+  const cfg = { dg: '', an: '', model: 'claude-haiku-5-5', lang: 'multi', ctx: '', goal: '', fs: 22, trig: 'always', remember: true };
+  try { Object.assign(cfg, JSON.parse(localStorage.getItem(LS) || '{}')); } catch (e) {}
+  const save = () => { const o = Object.assign({}, cfg); if (!cfg.remember) { o.dg = ''; o.an = ''; o.ctx = ''; } try { localStorage.setItem(LS, JSON.stringify(o)); } catch (e) {} };
+  let toastT; const toast = (m, ms = 7000) => { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => t.style.display = 'none', ms); };
+  const setSt = (t, c) => { const s = $('#st'); s.textContent = t; s.className = 'chip ' + (c || ''); };
+
+  for (const k of ['ctx', 'goal', 'dg', 'an', 'lang', 'model', 'trig']) { const el = $('#' + k); el.value = cfg[k]; el.addEventListener('input', () => { cfg[k] = el.value; save(); }); }
+  $('#remember').checked = cfg.remember; $('#remember').onchange = e => { cfg.remember = e.target.checked; save(); };
+  const fs = () => document.documentElement.style.setProperty('--fs', cfg.fs + 'px'); fs();
+  $('#fm').onclick = () => { cfg.fs = Math.max(14, cfg.fs - 2); fs(); save(); };
+  $('#fp').onclick = () => { cfg.fs = Math.min(60, cfg.fs + 2); fs(); save(); };
+
+  // ---------- Transcripción ----------
+  let lines = [], turn = '', interim = '', pending = [], pauseTimer = null, askTimer = null, lastAsk = 0;
+  const Q_START = /^(?:¿|cu[aá]l|qu[eé]|c[oó]mo|por\s?qu[eé]|cu[aá]ndo|cu[aá]nto|d[oó]nde|qui[eé]n|cont[aá]me|cu[eé]ntame|h[aá]blame|decime|dime|explic|describ|menciona|dame|walk me|tell me|describe|explain|how|what|why|when|where|who|which|can you|could you|would you|do you|did you|have you|are you|is there|give me|talk me)/i;
+  const looksLikeQ = t => /[?¿]/.test(t) || t.split(/\s+/).length >= 22 || t.split(/(?<=[.!])\s+/).some(s => Q_START.test(s.trim()));
+  const showHeard = () => { const t = (turn + ' ' + interim).trim(); $('#heard').textContent = t ? '🎙 ' + t.slice(-200) : 'Escuchando…'; };
+  function onResult(t, fin, sf) {
+    if (t) { clearTimeout(pauseTimer); if (fin) { turn += (turn ? ' ' : '') + t; interim = ''; } else interim = t; showHeard(); }
+    if (fin && (t || sf)) armPause();
+  }
+  const armPause = () => { clearTimeout(pauseTimer); pauseTimer = setTimeout(() => commit(false), 1300); };
+  function commit(force) {
+    const text = turn.trim(); turn = ''; interim = '';
+    if (text) { lines.push({ t: text }); pending.push(text); if (pending.length > 6) pending.shift(); }
+    showHeard();
+    if (force) { ask({}); return; }
+    if (!pending.length) return;
+    if (cfg.trig === 'always') { if (pending.join(' ').split(/\s+/).length >= 5) schedule(); }
+    else if (cfg.trig === 'question' && looksLikeQ(pending.join(' '))) ask({});
+  }
+  function schedule() { clearTimeout(askTimer); askTimer = setTimeout(() => { if (running && pending.length) ask({}); }, Math.max(300, 4500 - (Date.now() - lastAsk))); }
+
+  // ---------- Claude ----------
+  const hist = []; let ctrl = null, inflight = Promise.resolve(), seq = 0;
+  function system() {
+    return [
+      'Sos un copiloto de reunión en tiempo real. Todo el audio entra por UN solo micrófono (el celular de la persona): su voz y la de los demás, mezcladas y sin saber quién habla (inferilo por el contexto). La transcripción puede tener errores. La persona lee tu salida en el teléfono mientras la conversación sigue, así que tiene que leerse de un vistazo.',
+      'Respondé SIEMPRE con este formato exacto, sin introducción:',
+      '**Contexto:** <una línea: de qué se habla y qué esperan de la persona ahora>',
+      '**A · Directa:** <lo que podría decir, en primera persona, 1 o 2 frases>',
+      '**B · Con ejemplo:** <lo mismo apoyado en un ejemplo real tomado del CONTEXTO>',
+      '**C · Devolver:** <una pregunta inteligente o aclaración que puede hacer>',
+      'Reglas:',
+      '- Idioma de la conversación (español rioplatense o inglés).',
+      '- Usá solo hechos del CONTEXTO DE LA PERSONA. Si falta un dato, escribí [completar: …]. Nunca inventes experiencia, cifras ni empresas.',
+      '- Si lo último no pide respuesta (charla, la propia persona hablando, silencio), reemplazá A, B y C por una línea **Sugerencia:**.',
+      '- Máximo unas 90 palabras en total, salvo que la persona pida más.',
+      '',
+      'CONTEXTO DE LA PERSONA:', cfg.ctx.trim() || '(sin contexto: ayudá en general y marcá lo que haya que completar)',
+      cfg.goal.trim() ? '\nPEDIDO DE LA PERSONA: ' + cfg.goal.trim() : ''
+    ].join('\n');
+  }
+  function userMsg(instruction) {
+    const recent = lines.slice(-14).map(l => '- ' + l.t).join('\n');
+    const prev = hist.filter(h => h.done && h.a).slice(-2).map(h => h.a).join('\n---\n');
+    return [recent ? 'LO ÚLTIMO QUE SE ESCUCHÓ (más viejo primero):\n' + recent : 'Todavía no se escuchó nada.', prev ? '\nPROPUESTAS ANTERIORES (no las repitas):\n' + prev : '', instruction ? '\nINDICACIÓN DE LA PERSONA: ' + instruction : ''].filter(Boolean).join('\n');
+  }
+  async function ask(o) {
+    if (!cfg.an) { toast('Falta la API key de Anthropic.'); return; }
+    if (ctrl) { ctrl.abort(); await inflight; }
+    let heard = pending.splice(0).join('\n');
+    if (!heard && !o.instruction && lines.length) heard = lines[lines.length - 1].t;
+    if (!heard && !o.instruction) { toast('Todavía no hay nada para responder.'); return; }
+    const item = { id: ++seq, q: ((heard ? heard.split('\n').pop() : '') + (o.instruction ? ' · ✎ ' + o.instruction : '')).slice(-160), a: '', done: false };
+    hist.push(item); lastAsk = Date.now(); render();
+    const c = ctrl = new AbortController();
+    inflight = run(item, heard, o.instruction, c); await inflight;
+  }
+  async function run(item, heard, instruction, c) {
+    let text = '';
+    try {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST', signal: c.signal,
+        headers: { 'content-type': 'application/json', 'x-api-key': cfg.an, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+        body: JSON.stringify({ model: cfg.model, max_tokens: 600, stream: true, system: system(), messages: [{ role: 'user', content: userMsg(instruction) }] })
+      });
+      if (!res.ok) { let m = 'Error ' + res.status; try { const j = await res.json(); m = (j.error && j.error.message) || m; } catch (e) {} throw new Error(res.status === 401 ? 'La API key de Anthropic no es válida.' : m); }
+      const rd = res.body.getReader(), dec = new TextDecoder(); let buf = '';
+      for (;;) {
+        const { done, value } = await rd.read(); if (done) break;
+        buf += dec.decode(value, { stream: true }).replace(/\r\n/g, '\n'); let i;
+        while ((i = buf.indexOf('\n\n')) >= 0) {
+          const blk = buf.slice(0, i); buf = buf.slice(i + 2);
+          const ln = blk.split('\n').find(l => l.startsWith('data:')); if (!ln) continue;
+          let j; try { j = JSON.parse(ln.slice(5)); } catch (e) { continue; }
+          if (j.type === 'content_block_delta' && j.delta && j.delta.type === 'text_delta') { text += j.delta.text; item.a = text; render(); }
+          else if (j.type === 'error') throw new Error((j.error && j.error.message) || 'Error del servicio');
+        }
+      }
+      item.done = true;
+    } catch (e) {
+      if (c.signal.aborted) { if (text.trim()) item.done = true; else { if (heard) pending.unshift(heard); hist.splice(hist.indexOf(item), 1); } }
+      else { if (heard) pending.unshift(heard); item.err = e.message || String(e); item.done = true; }
+    } finally { if (ctrl === c) ctrl = null; render(); }
+  }
+  function render() {
+    const cur = hist[hist.length - 1], a = $('#ans'); if (!cur) return;
+    a.className = cur.done ? '' : 'cur';
+    a.innerHTML = '<div class="q">Se escuchó: ' + esc(cur.q) + '</div>' + (cur.err ? '<div class="err">' + esc(cur.err) + '</div>' : '<div class="body">' + (cur.a ? md(cur.a) : '<p style="color:var(--mut)">…</p>') + '</div>');
+    const old = hist.slice(0, -1).reverse().filter(h => h.a);
+    $('#old').innerHTML = old.length ? '<p class="note" style="margin-top:16px">ANTERIORES</p>' + old.map(h => '<details><summary>' + esc(h.q.slice(0, 80)) + '</summary><div class="body">' + md(h.a) + '</div></details>').join('') : '';
+    $('#main').scrollTop = 0;
+  }
+  $('#bNow').onclick = () => { clearTimeout(pauseTimer); commit(true); };
+  document.querySelectorAll('[data-i]').forEach(b => b.onclick = () => ask({ instruction: b.dataset.i }));
+
+  // ---------- Audio (micrófono nativo del teléfono) ----------
+  let running = false, stream = null, actx = null, node = null, ws = null, retries = 0, raf = 0, wake = null;
+  const WORKLET = "class P extends AudioWorkletProcessor{process(i){const c=i[0];if(c&&c.length){const n=c[0].length,o=new Float32Array(n);for(let k=0;k<c.length;k++){const d=c[k];for(let s=0;s<n;s++)o[s]+=d[s]/c.length}this.port.postMessage(o,[o.buffer])}return true}}registerProcessor('cap',P)";
+  function makeDown(inRate, outRate) {
+    const ratio = inRate / outRate; let t = 0, last = 0;
+    return f => { const out = [], n = f.length; while (t < n - 1) { const i = Math.floor(t), fr = t - i, a = i < 0 ? last : f[i], b = f[i + 1]; out.push(a + (b - a) * fr); t += ratio; } t -= n; last = f[n - 1]; return out; };
+  }
+  async function start() {
+    if (running) return;
+    if (!cfg.dg.trim() || !cfg.an.trim()) { toast('Faltan las API keys de Deepgram y de Anthropic.'); return; }
+    cfg.dg = cfg.dg.trim(); cfg.an = cfg.an.trim();
+    const AC = window.AudioContext || window.webkitAudioContext;
+    try { actx = new AC(); actx.resume(); } catch (e) { toast('Este navegador no permite audio.'); return; }   // dentro del toque, requisito de iOS
+    setSt('Pidiendo micrófono…', 'warn');
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true, channelCount: 1 } }); }
+    catch (e) { setSt('Detenido'); toast(e.name === 'NotAllowedError' ? 'Safari bloqueó el micrófono. Tocá “aA” en la barra de direcciones → Ajustes del sitio → Micrófono → Permitir.' : 'No se pudo abrir el micrófono: ' + e.message, 10000); try { actx.close(); } catch (x) {} return; }
+    try {
+      await actx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' })));
+      const src = actx.createMediaStreamSource(stream);
+      node = new AudioWorkletNode(actx, 'cap'); src.connect(node);
+      const an = actx.createAnalyser(); an.fftSize = 512; src.connect(an);
+      const td = new Uint8Array(an.fftSize), bar = $('#lvl i');
+      const meter = () => { an.getByteTimeDomainData(td); let s = 0; for (const v of td) { const x = (v - 128) / 128; s += x * x; } bar.style.width = Math.min(100, Math.sqrt(s / td.length) * 320) + '%'; raf = requestAnimationFrame(meter); }; meter();
+      const down = makeDown(actx.sampleRate, 16000); let acc = [];
+      node.port.onmessage = e => {
+        const o = down(e.data); for (let i = 0; i < o.length; i++) acc.push(o[i]);
+        if (acc.length >= 1600) { const pcm = new Int16Array(acc.length); for (let i = 0; i < acc.length; i++) { const v = Math.max(-1, Math.min(1, acc[i])); pcm[i] = v < 0 ? v * 32768 : v * 32767; } acc = []; if (ws && ws.readyState === 1) ws.send(pcm.buffer); }
+      };
+    } catch (e) { toast('Error preparando el audio: ' + e.message); stop(); return; }
+    running = true; retries = 0; connect();
+    try { if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); } catch (e) {}
+    $('#setup').classList.add('hide'); $('#live').classList.remove('hide');
+  }
+  function connect() {
+    setSt(retries ? 'Reconectando…' : 'Conectando…', 'warn');
+    ws = new WebSocket('wss://api.deepgram.com/v1/listen?model=nova-3&language=' + encodeURIComponent(cfg.lang) + '&encoding=linear16&sample_rate=16000&channels=1&interim_results=true&smart_format=true&endpointing=500&utterance_end_ms=1500', ['token', cfg.dg]);
+    ws.onopen = () => { retries = 0; setSt('Escuchando', 'ok'); };
+    ws.onmessage = e => {
+      let m; try { m = JSON.parse(e.data); } catch (x) { return; }
+      if (m.type === 'Results') { const alt = m.channel && m.channel.alternatives && m.channel.alternatives[0]; onResult(((alt && alt.transcript) || '').trim(), !!m.is_final, !!m.speech_final); }
+      else if (m.type === 'UtteranceEnd') { if (turn.trim()) armPause(); }
+    };
+    ws.onclose = () => {
+      if (!running) return;
+      if (retries < 6) { retries++; setSt('Reconectando…', 'warn'); setTimeout(() => { if (running) connect(); }, 800 * retries); }
+      else { setSt('Sin conexión', 'err'); toast('No se pudo conectar con Deepgram. Revisá la API key y la conexión.', 9000); stop(true); }
+    };
+    ws.onerror = () => {};
+  }
+  function stop(keep) {
+    running = false; clearTimeout(pauseTimer); clearTimeout(askTimer); cancelAnimationFrame(raf);
+    if (turn.trim()) { lines.push({ t: turn.trim() }); turn = ''; interim = ''; }
+    try { if (ws) { if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'CloseStream' })); ws.close(); } } catch (e) {} ws = null;
+    try { if (node) node.disconnect(); } catch (e) {} try { if (stream) stream.getTracks().forEach(t => t.stop()); } catch (e) {} try { if (actx) actx.close(); } catch (e) {}
+    try { if (wake) wake.release(); } catch (e) {} wake = null; stream = actx = node = null; $('#lvl i').style.width = '0';
+    if (!keep) setSt('Detenido'); $('#live').classList.add('hide'); $('#setup').classList.remove('hide');
+  }
+  document.addEventListener('visibilitychange', async () => {
+    if (!running || document.visibilityState !== 'visible') return;
+    try { if (actx && actx.state !== 'running') await actx.resume(); } catch (e) {}
+    try { if (navigator.wakeLock && !wake) wake = await navigator.wakeLock.request('screen'); } catch (e) {}
+    if (ws && ws.readyState > 1) connect();
+  });
+  $('#bGo').onclick = start; $('#bStop').onclick = () => stop();
+  window.addEventListener('pagehide', () => { if (running) stop(); });
+})();
+</script>
+</body>
+</html>
