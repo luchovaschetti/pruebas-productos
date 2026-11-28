@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Copiloto de entrevista</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d0f13'/%3E%3Cpath d='M20 34a12 12 0 0 0 24 0M32 14v20' stroke='%235eead4' stroke-width='5' stroke-linecap='round' fill='none'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#0d0f13;--panel:#151922;--line:#232938;--fg:#eef1f6;--mut:#8b94a5;--acc:#5eead4;--warn:#fbbf24;--err:#ff7b7b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+h1{font-size:20px;margin:0}
+h2{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--mut);margin:0 0 10px;font-weight:600}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 16px 60px}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.top .sp{flex:1}
+.chip{font-size:12px;padding:3px 10px;border-radius:99px;border:1px solid var(--line);color:var(--mut)}
+.chip.ok{color:var(--acc);border-color:#1f5a52}.chip.warn{color:var(--warn);border-color:#6b5316}.chip.err{color:var(--err);border-color:#6a2b2b}
+.grid{display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:14px}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+input[type=text],input[type=password],select,textarea{width:100%;background:#0f131a;color:var(--fg);border:1px solid var(--line);border-radius:9px;padding:8px 10px;font:inherit}
+textarea{resize:vertical;min-height:110px}
+input:focus,select:focus,textarea:focus{outline:2px solid #1f5a52;border-color:#1f5a52}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row>*{flex:0 0 auto}.row>.grow{flex:1 1 140px}
+button{background:#1b2130;color:var(--fg);border:1px solid var(--line);border-radius:9px;padding:8px 13px;font:inherit;cursor:pointer}
+button:hover{border-color:#3b4560}
+button.pri{background:var(--acc);color:#04201c;border-color:var(--acc);font-weight:700}
+button.stop{background:#3a1717;border-color:#6a2b2b;color:#ffb3b3}
+button:disabled{opacity:.45;cursor:default}
+.chk{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--mut);margin:10px 0 0}
+.chk input{margin-top:3px}
+.note{font-size:12.5px;color:var(--mut);margin:8px 0 0}
+details{margin-top:12px;border-top:1px solid var(--line);padding-top:10px;font-size:13.5px;color:#c4cbd8}
+summary{cursor:pointer;color:var(--fg);font-weight:600}
+details ol,details ul{margin:8px 0 0;padding-left:20px}details li{margin:5px 0}
+code{background:#0f131a;border:1px solid var(--line);border-radius:5px;padding:0 5px;font-size:12.5px}
+#lvl{height:6px;background:#0f131a;border-radius:9px;overflow:hidden;margin:2px 0 12px}
+#lvl i{display:block;height:100%;width:0;background:var(--acc);transition:width .08s}
+#tr{height:260px;overflow:auto;background:#0f131a;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14.5px}
+#tr div{margin:0 0 8px}#tr .who{color:var(--acc);font-size:12px;font-weight:700;margin-right:6px}
+#tr .live{color:#a9b2c3}
+#tr .me{color:#cdd3df}
+#ans{min-height:150px;max-height:46vh;overflow:auto;background:#0f131a;border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:17px;line-height:1.42;margin-top:14px}
+#ans p{margin:0 0 .5em}#ans ul{margin:.1em 0 .4em;padding-left:1.1em}#ans b{background:rgba(94,234,212,.14);border-radius:4px;padding:0 3px}
+#ans .q{font-size:13px;color:var(--mut);margin-bottom:8px}
+#ans .err{color:var(--err)}
+#ans.cursor>div:last-child::after{content:"▍";color:var(--acc)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#2a2f3d;border:1px solid #3b4560;padding:10px 16px;border-radius:10px;max-width:92vw;z-index:9;display:none}
+.legal{font-size:12px;color:var(--mut);margin-top:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>Copiloto de entrevista</h1>
+    <span id="status" class="chip">Detenido</span>
+    <span class="sp"></span>
+    <button id="btnWin">Ventana de respuestas</button>
+    <button id="btnPip" style="display:none" title="Ventana flotante que queda siempre arriba de Teams">Flotante (siempre encima)</button>
+    <button id="btnGo" class="pri">Empezar a escuchar</button>
+  </div>
+
+  <div class="grid">
+    <div>
+      <div class="card">
+        <h2>Audio de Teams</h2>
+        <label for="source">De dónde sale el audio</label>
+        <select id="source" data-k="source">
+          <option value="tab">Pestaña o pantalla (navegador / Windows)</option>
+          <option value="device">Dispositivo (Mac + BlackHole)</option>
+        </select>
+        <div id="devRow" style="display:none">
+          <label for="device">Dispositivo</label>
+          <div class="row"><select id="device" data-k="device" class="grow"><option value="">(tocá “Detectar”)</option></select><button id="btnDev">Detectar</button></div>
+        </div>
+        <details>
+          <summary>Cómo conectar Teams (paso a paso)</summary>
+          <p><b>Teams en el navegador (Chrome/Edge), Mac o Windows:</b></p>
+          <ol><li>Fuente: “Pestaña o pantalla”.</li><li>Al empezar, elegí la pestaña de Teams y tildá <b>Compartir audio de la pestaña</b>.</li></ol>
+          <p><b>Teams de escritorio en Windows:</b></p>
+          <ol><li>Fuente: “Pestaña o pantalla”.</li><li>Elegí <b>Pantalla completa</b> y tildá <b>Compartir audio del sistema</b>. No instala nada.</li></ol>
+          <p><b>Teams de escritorio en Mac</b> (el navegador no puede tomar el audio de otra app, hace falta un cable virtual):</p>
+          <ol>
+            <li>Instalá BlackHole 2ch: <code>brew install blackhole-2ch</code> (pide contraseña de administrador; en una Mac de la empresa puede estar bloqueado).</li>
+            <li>Abrí “Configuración de Audio MIDI” → <code>+</code> → <b>Crear dispositivo de salida múltiple</b> y tildá tus auriculares y BlackHole 2ch.</li>
+            <li>En Teams → Configuración → Dispositivos: Altavoz = ese dispositivo de salida múltiple. Micrófono = el tuyo de siempre.</li>
+            <li>Acá: fuente “Dispositivo de entrada” → Detectar → BlackHole 2ch.</li>
+          </ol>
+          <p class="note">Usá auriculares. Así lo que escucha la página es solo el entrevistador, no tu voz. Con salida múltiple el volumen no se maneja con las teclas, se ajusta en Teams.</p>
+        </details>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <h2>Claves y modelo</h2>
+        <label for="dg">Deepgram API key (transcripción)</label>
+        <input id="dg" data-k="dg" type="password" autocomplete="off" placeholder="Pegá tu key de Deepgram">
+        <label for="an">Anthropic API key (Claude)</label>
+        <input id="an" data-k="an" type="password" autocomplete="off" placeholder="sk-ant-…">
+        <div class="row">
+          <div class="grow"><label for="model">Modelo</label>
+            <select id="model" data-k="model">
+              <option value="claude-haiku-5-5">Haiku 5.5 (más rápido)</option>
+              <option value="claude-sonnet-5-5">Sonnet 5.5 (mejor respuesta)</option>
+            </select></div>
+          <div class="grow"><label for="lang">Idioma del entrevistador</label>
+            <select id="lang" data-k="lang">
+              <option value="multi">Español + inglés (auto)</option>
+              <option value="es">Español</option>
+              <option value="en">Inglés</option>
+            </select></div>
+        </div>
+        <label class="chk"><input id="remember" data-k="remember" type="checkbox"> <span>Recordar claves y contexto en este navegador (se guardan solo acá, nunca en GitHub).</span></label>
+        <p class="note">El audio viaja a Deepgram y el texto a Anthropic, directo desde tu navegador. Esta página no tiene servidor.</p>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <h2>Tu contexto (lo usa Claude para responder)</h2>
+        <textarea id="ctx" data-k="ctx" placeholder="Pegá tu CV, el puesto y la empresa, tus logros con números, el stack, historias para preguntas de comportamiento, y lo que NO querés decir."></textarea>
+        <div class="row">
+          <div class="grow"><label for="trig">Cuándo responde</label>
+            <select id="trig" data-k="trig">
+              <option value="question">Cuando parece una pregunta</option>
+              <option value="always">Cada vez que el entrevistador hace una pausa</option>
+              <option value="manual">Solo cuando yo lo pido</option>
+            </select></div>
+          <div class="grow"><label for="pause">Pausa para dar por terminada la pregunta</label>
+            <select id="pause" data-k="pause">
+              <option value="900">Corta (0,9 s)</option>
+              <option value="1300">Normal (1,3 s)</option>
+              <option value="2000">Larga (2 s)</option>
+            </select></div>
+        </div>
+        <label for="style">Estilo de respuesta (opcional)</label>
+        <input id="style" data-k="style" type="text" placeholder="Ej: tuteo, directo, máximo 80 palabras, siempre con un ejemplo">
+        <label class="chk"><input id="autoopen" data-k="autoopen" type="checkbox"> <span>Abrir la ventana de respuestas al empezar.</span></label>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <h2>En vivo</h2>
+        <div id="lvl"><i></i></div>
+        <div id="tr"><div style="color:var(--mut)">Acá aparece lo que dice el entrevistador.</div></div>
+        <div id="ans"><div style="color:var(--mut)">La respuesta sugerida aparece acá y en la ventana de respuestas.</div></div>
+        <div class="row" style="margin-top:12px">
+          <input id="free" type="text" class="grow" placeholder="Escribí una pregunta, o una indicación (“más corto”, “dame un ejemplo de liderazgo”)" style="min-width:200px">
+          <button id="btnSim" title="Lo trata como si lo hubiera dicho el entrevistador">Como entrevistador</button>
+          <button id="btnInd" title="Indicación tuya para ajustar la última respuesta">Como indicación</button>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button id="btnNow" title="Atajo: Ctrl/Cmd + Enter">Responder ahora</button>
+          <button id="btnDl">Descargar transcripción</button>
+          <button id="btnClr">Borrar sesión</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="legal">Usalo solo si la entrevista lo permite y todos los participantes saben que se transcribe. La transcripción puede tener errores.</p>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const LS = 'copiloto.v1';
+  const DEF = { dg: '', an: '', model: 'claude-haiku-5-5', lang: 'multi', ctx: '', style: '', trig: 'question', pause: '1300', source: 'tab', device: '', remember: true, autoopen: true };
+  let cfg = Object.assign({}, DEF);
+  try { Object.assign(cfg, JSON.parse(localStorage.getItem(LS) || '{}')); } catch (e) {}
+  const save = () => {
+    const o = Object.assign({}, cfg);
+    if (!cfg.remember) { o.dg = ''; o.an = ''; o.ctx = ''; }
+    try { localStorage.setItem(LS, JSON.stringify(o)); } catch (e) {}
+  };
+
+  // ---------- UI de configuración ----------
+  document.querySelectorAll('[data-k]').forEach(el => {
+    const k = el.dataset.k;
+    if (el.type === 'checkbox') el.checked = !!cfg[k]; else if (k !== 'device') el.value = cfg[k];
+    el.addEventListener('input', () => { cfg[k] = el.type === 'checkbox' ? el.checked : el.value; if (k === 'source') showDev(); save(); });
+  });
+  function showDev() { $('#devRow').style.display = cfg.source === 'device' ? '' : 'none'; }
+  showDev();
+
+  let toastT;
+  function toast(msg, ms = 6000) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => t.style.display = 'none', ms); }
+  function setStatus(txt, cls) { const s = $('#status'); s.textContent = txt; s.className = 'chip ' + (cls || ''); }
+
+  // ---------- Render de respuestas ----------
+  const inline = t => t.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  function md(s) {
+    const lines = esc(s).split('\n'); let out = '', inl = false;
+    for (const l of lines) {
+      const m = l.match(/^\s*[-•*]\s+(.*)/);
+      if (m) { if (!inl) { out += '<ul>'; inl = true; } out += '<li>' + inline(m[1]) + '</li>'; }
+      else { if (inl) { out += '</ul>'; inl = false; } if (l.trim()) out += '<p>' + inline(l) + '</p>'; }
+    }
+    return inl ? out + '</ul>' : out;
+  }
+
+  // ---------- Canal con la ventana de respuestas ----------
+  const bc = new BroadcastChannel('copiloto-v1');
+  const history = [];
+  const syncMsg = () => ({ t: 'sync', live: running, history: history.slice(-8).map(h => ({ id: h.id, q: h.q, a: h.a, done: h.done, err: h.err })) });
+  bc.onmessage = e => { if (e.data && e.data.t === 'hello') bc.postMessage(syncMsg()); };
+  const winUrl = () => new URL('answers.html', location.href).href;
+  let popup = null;
+  function openPopup() {
+    popup = window.open(winUrl(), 'copiloto-respuestas', 'popup,width=560,height=720');
+    if (!popup) toast('El navegador bloqueó la ventana. Permití ventanas emergentes para este sitio.');
+  }
+  $('#btnWin').onclick = openPopup;
+  if ('documentPictureInPicture' in window) {
+    $('#btnPip').style.display = '';
+    $('#btnPip').onclick = async () => {
+      try {
+        const w = await documentPictureInPicture.requestWindow({ width: 540, height: 640 });
+        w.document.body.style.margin = '0';
+        const f = w.document.createElement('iframe');
+        f.src = winUrl(); f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0';
+        w.document.body.append(f);
+      } catch (e) { toast('No se pudo abrir la ventana flotante: ' + e.message); }
+    };
+  }
+
+  // ---------- Transcripción ----------
+  let lines = [], turn = '', interim = '', pending = [], pauseTimer = null;
+  function renderTr() {
+    const box = $('#tr');
+    const recent = lines.slice(-30);
+    let h = recent.map(l => '<div class="' + (l.who === 'yo' ? 'me' : '') + '"><span class="who">' + (l.who === 'yo' ? 'VOS' : 'ENTREVISTADOR') + '</span>' + esc(l.t) + '</div>').join('');
+    const live = (turn + ' ' + interim).trim();
+    if (live) h += '<div class="live"><span class="who">…</span>' + esc(live) + '</div>';
+    if (!h) h = '<div style="color:var(--mut)">Acá aparece lo que dice el entrevistador.</div>';
+    const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+    box.innerHTML = h;
+    if (atBottom) box.scrollTop = box.scrollHeight;
+  }
+  const Q_START = /^(?:¿|cu[aá]l|qu[eé]|c[oó]mo|por\s?qu[eé]|cu[aá]ndo|cu[aá]nto|d[oó]nde|qui[eé]n|cont[aá]me|cu[eé]ntame|h[aá]blame|decime|dime|explic|describ|menciona|dame|walk me|tell me|describe|explain|how|what|why|when|where|who|which|can you|could you|would you|do you|did you|have you|are you|is there|give me|talk me)/i;
+  function looksLikeQ(t) {
+    if (/[?¿]/.test(t)) return true;
+    if (t.split(/\s+/).length >= 22) return true;
+    return t.split(/(?<=[.!])\s+/).some(s => Q_START.test(s.trim()));
+  }
+  function onResult(t, isFinal, speechFinal) {
+    if (t) {
+      clearTimeout(pauseTimer);
+      if (isFinal) { turn += (turn ? ' ' : '') + t; interim = ''; } else interim = t;
+      bc.postMessage({ t: 'heard', text: (turn + ' ' + interim).trim() });
+      renderTr();
+    }
+    if (isFinal && (t || speechFinal)) armPause();
+  }
+  function armPause() { clearTimeout(pauseTimer); pauseTimer = setTimeout(() => commitTurn(false), +cfg.pause || 1300); }
+  function commitTurn(force) {
+    const text = turn.trim(); turn = ''; interim = '';
+    if (text) { lines.push({ who: 'E', t: text, at: Date.now() }); pending.push(text); if (pending.length > 6) pending.shift(); }
+    renderTr();
+    if (!pending.length && !force) return;
+    const heard = pending.join(' ');
+    if (force || cfg.trig === 'always' || (cfg.trig === 'question' && looksLikeQ(heard))) ask({});
+  }
+
+  // ---------- Claude ----------
+  const API = 'https://api.anthropic.com/v1/messages';
+  let chat = [], seq = 0, ctrl = null, inflight = Promise.resolve();
+  function buildSystem() {
+    return [
+      'Sos un copiloto de entrevista en tiempo real. El candidato está en una entrevista de trabajo y vos le sugerís qué decir, mientras el entrevistador todavía está hablando o recién terminó.',
+      'Reglas:',
+      '- Respondé en el idioma de la pregunta (español rioplatense si es español, inglés si es inglés).',
+      '- Primera línea: la respuesta directa, en 1 o 2 frases que se puedan decir en voz alta tal cual.',
+      '- Después 2 a 4 viñetas cortas ("- ") con los puntos clave o ejemplos concretos de SU experiencia. Resaltá con **negrita** lo que no puede olvidar.',
+      '- Usá solo hechos del CONTEXTO DEL CANDIDATO. Si falta un dato, escribí [completar: …]. Nunca inventes experiencia, cifras ni empresas.',
+      '- Preguntas técnicas: precisas y cortas, sin relleno. Preguntas de comportamiento: STAR muy resumido.',
+      '- La transcripción viene de voz a texto y puede tener errores; interpretá lo más probable.',
+      '- Si lo que dijo el entrevistador no es una pregunta (presentación, charla), sugerí en una línea cómo reaccionar.',
+      '- Máximo unas 120 palabras, salvo que el candidato pida más.',
+      cfg.style ? 'Estilo pedido por el candidato: ' + cfg.style : '',
+      '',
+      'CONTEXTO DEL CANDIDATO:',
+      cfg.ctx.trim() || '(el candidato no cargó contexto; respondé en general y marcá lo que haya que completar)'
+    ].filter((x, i) => x !== '' || i > 0).join('\n');
+  }
+  const trimChat = () => { const m = chat.slice(-10); while (m.length && m[0].role !== 'user') m.shift(); return m; };
+
+  async function ask(opts) {
+    if (!cfg.an) { toast('Falta la API key de Anthropic.'); return; }
+    if (ctrl) { ctrl.abort(); await inflight; }
+    let heard = pending.splice(0).join('\n');
+    if (!heard && !opts.instruction && lines.length) heard = lines[lines.length - 1].t;
+    if (!heard && !opts.instruction) { toast('Todavía no hay nada para responder.'); return; }
+    let user = '';
+    if (heard) user += 'Entrevistador: ' + heard;
+    if (opts.instruction) user += (user ? '\n\n' : '') + 'Indicación del candidato: ' + opts.instruction;
+    const item = { id: ++seq, q: opts.instruction && !heard ? '✎ ' + opts.instruction : heard.split('\n').pop(), a: '', done: false };
+    history.push(item); chat.push({ role: 'user', content: user });
+    bc.postMessage({ t: 'q', id: item.id, q: item.q }); showAns(item);
+    const c = ctrl = new AbortController();
+    inflight = run(item, heard, c);
+    await inflight;
+  }
+  function showAns(item) {
+    const a = $('#ans');
+    a.className = item.done ? '' : 'cursor';
+    a.innerHTML = '<div class="q">' + esc(item.q) + '</div>' + (item.err ? '<div class="err">' + esc(item.err) + '</div>' : '<div>' + md(item.a) + '</div>');
+  }
+  async function run(item, heard, c) {
+    let text = '';
+    try {
+      const res = await fetch(API, {
+        method: 'POST', signal: c.signal,
+        headers: { 'content-type': 'application/json', 'x-api-key': cfg.an, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+        body: JSON.stringify({ model: cfg.model, max_tokens: 700, stream: true, system: buildSystem(), messages: trimChat() })
+      });
+      if (!res.ok) {
+        let msg = 'Error ' + res.status;
+        try { const j = await res.json(); msg = (j.error && j.error.message) || msg; } catch (e) {}
+        throw new Error(res.status === 401 ? 'La API key de Anthropic no es válida.' : msg);
+      }
+      const reader = res.body.getReader(), dec = new TextDecoder(); let buf = '';
+      for (;;) {
+        const { done, value } = await reader.read(); if (done) break;
+        buf += dec.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+        let i;
+        while ((i = buf.indexOf('\n\n')) >= 0) {
+          const block = buf.slice(0, i); buf = buf.slice(i + 2);
+          const ln = block.split('\n').find(l => l.startsWith('data:')); if (!ln) continue;
+          let j; try { j = JSON.parse(ln.slice(5)); } catch (e) { continue; }
+          if (j.type === 'content_block_delta' && j.delta && j.delta.type === 'text_delta') {
+            text += j.delta.text; item.a = text;
+            bc.postMessage({ t: 'delta', id: item.id, text }); showAns(item);
+          } else if (j.type === 'error') throw new Error((j.error && j.error.message) || 'Error del servicio');
+        }
+      }
+      chat.push({ role: 'assistant', content: text || '(sin respuesta)' });
+      item.done = true; bc.postMessage({ t: 'done', id: item.id }); showAns(item);
+    } catch (e) {
+      if (c.signal.aborted) {
+        if (text.trim()) { chat.push({ role: 'assistant', content: text }); item.a = text; item.done = true; bc.postMessage({ t: 'done', id: item.id }); }
+        else { chat.pop(); if (heard) pending.unshift(heard); history.splice(history.indexOf(item), 1); bc.postMessage(syncMsg()); }
+      } else {
+        chat.pop(); if (heard) pending.unshift(heard);
+        item.err = e.message || String(e); item.done = true;
+        bc.postMessage({ t: 'done', id: item.id, err: item.err }); showAns(item);
+      }
+    } finally { if (ctrl === c) ctrl = null; }
+  }
+
+  // ---------- Audio ----------
+  let running = false, stream = null, actx = null, node = null, ws = null, retries = 0, raf = 0;
+  const WORKLET = "class P extends AudioWorkletProcessor{process(i){const c=i[0];if(c&&c.length){const n=c[0].length,o=new Float32Array(n);for(let k=0;k<c.length;k++){const d=c[k];for(let s=0;s<n;s++)o[s]+=d[s]/c.length}this.port.postMessage(o,[o.buffer])}return true}}registerProcessor('cap',P)";
+
+  function makeDown(inRate, outRate) {
+    const ratio = inRate / outRate; let t = 0, last = 0;
+    return f => {
+      const out = [], n = f.length;
+      while (t < n - 1) {
+        const i = Math.floor(t), fr = t - i, a = i < 0 ? last : f[i], b = f[i + 1];
+        out.push(a + (b - a) * fr); t += ratio;
+      }
+      t -= n; last = f[n - 1]; return out;
+    };
+  }
+
+  async function getStream() {
+    const raw = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+    if (cfg.source === 'tab') {
+      const s = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: raw, systemAudio: 'include', selfBrowserSurface: 'exclude' });
+      if (!s.getAudioTracks().length) { s.getTracks().forEach(t => t.stop()); const e = new Error('NOAUDIO'); e.name = 'NOAUDIO'; throw e; }
+      s.getVideoTracks().forEach(t => t.addEventListener('ended', () => { if (running) { toast('Dejaste de compartir la pestaña.'); stop(); } }));
+      return s;
+    }
+    const audio = Object.assign({}, raw, cfg.device ? { deviceId: { exact: cfg.device } } : {});
+    return navigator.mediaDevices.getUserMedia({ audio });
+  }
+
+  async function start() {
+    if (running) return;
+    if (!cfg.dg) { toast('Falta la API key de Deepgram.'); return; }
+    if (!navigator.mediaDevices) { toast('Este navegador no permite capturar audio (hace falta https).'); return; }
+    if (cfg.autoopen && (!popup || popup.closed)) openPopup();
+    setStatus('Pidiendo audio…', 'warn');
+    try { stream = await getStream(); }
+    catch (e) {
+      setStatus('Detenido');
+      const m = { NOAUDIO: 'No se compartió audio. Elegí la pestaña de Teams y tildá “Compartir audio de la pestaña” (con “Pantalla completa” hay que tildar “audio del sistema”, y en Mac no existe).', NotAllowedError: 'Se canceló o se denegó el permiso de audio.', NotFoundError: 'No se encontró el dispositivo de audio. Tocá “Detectar” y elegilo de nuevo.', NotReadableError: 'El dispositivo de audio está ocupado por otra app.' }[e.name];
+      toast(m || 'No se pudo capturar el audio: ' + e.message, 9000); return;
+    }
+    try {
+      actx = new AudioContext(); if (actx.state === 'suspended') await actx.resume();
+      const blob = URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }));
+      await actx.audioWorklet.addModule(blob);
+      const src = actx.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));
+      node = new AudioWorkletNode(actx, 'cap'); src.connect(node);
+      const an = actx.createAnalyser(); an.fftSize = 512; src.connect(an);
+      const td = new Uint8Array(an.fftSize), bar = $('#lvl i');
+      const meter = () => { an.getByteTimeDomainData(td); let s = 0; for (const v of td) { const x = (v - 128) / 128; s += x * x; } bar.style.width = Math.min(100, Math.sqrt(s / td.length) * 320) + '%'; raf = requestAnimationFrame(meter); };
+      meter();
+      const down = makeDown(actx.sampleRate, 16000); let acc = [];
+      node.port.onmessage = e => {
+        const o = down(e.data); for (let i = 0; i < o.length; i++) acc.push(o[i]);
+        if (acc.length >= 1600) {
+          const pcm = new Int16Array(acc.length);
+          for (let i = 0; i < acc.length; i++) { const v = Math.max(-1, Math.min(1, acc[i])); pcm[i] = v < 0 ? v * 32768 : v * 32767; }
+          acc = [];
+          if (ws && ws.readyState === 1) ws.send(pcm.buffer);
+        }
+      };
+    } catch (e) { toast('Error preparando el audio: ' + e.message); stop(); return; }
+    running = true; retries = 0; connectWS();
+    $('#btnGo').textContent = 'Detener'; $('#btnGo').className = 'stop';
+    bc.postMessage({ t: 'live', on: true });
+  }
+
+  function connectWS() {
+    const url = 'wss://api.deepgram.com/v1/listen?model=nova-3&language=' + encodeURIComponent(cfg.lang) +
+      '&encoding=linear16&sample_rate=16000&channels=1&interim_results=true&smart_format=true&endpointing=500&utterance_end_ms=1500';
+    setStatus(retries ? 'Reconectando…' : 'Conectando…', 'warn');
+    ws = new WebSocket(url, ['token', cfg.dg]);
+    ws.onopen = () => { retries = 0; setStatus('Escuchando', 'ok'); };
+    ws.onmessage = e => {
+      let m; try { m = JSON.parse(e.data); } catch (x) { return; }
+      if (m.type === 'Results') {
+        const alt = m.channel && m.channel.alternatives && m.channel.alternatives[0];
+        onResult(((alt && alt.transcript) || '').trim(), !!m.is_final, !!m.speech_final);
+      } else if (m.type === 'UtteranceEnd') { if (turn.trim()) armPause(); }
+    };
+    ws.onclose = () => {
+      if (!running) return;
+      if (retries < 5) { retries++; setStatus('Reconectando…', 'warn'); setTimeout(() => { if (running) connectWS(); }, 900 * retries); }
+      else { setStatus('Sin conexión', 'err'); toast('No se pudo conectar con Deepgram. Revisá la API key y tu conexión.', 9000); stop(true); }
+    };
+    ws.onerror = () => {};
+  }
+
+  function stop(keepStatus) {
+    const was = running; running = false;
+    clearTimeout(pauseTimer); cancelAnimationFrame(raf);
+    if (turn.trim()) { lines.push({ who: 'E', t: turn.trim(), at: Date.now() }); turn = ''; interim = ''; renderTr(); }
+    try { if (ws) { if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'CloseStream' })); ws.close(); } } catch (e) {}
+    ws = null;
+    try { if (node) node.disconnect(); } catch (e) {}
+    try { if (stream) stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+    try { if (actx) actx.close(); } catch (e) {}
+    stream = actx = node = null; $('#lvl i').style.width = '0';
+    if (!keepStatus) setStatus('Detenido');
+    $('#btnGo').textContent = 'Empezar a escuchar'; $('#btnGo').className = 'pri';
+    if (was) bc.postMessage({ t: 'live', on: false });
+  }
+  $('#btnGo').onclick = () => running ? stop() : start();
+
+  // ---------- Dispositivos ----------
+  async function loadDevices() {
+    try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); }
+    catch (e) { toast('Sin permiso de micrófono no se pueden listar los dispositivos.'); return; }
+    const ds = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
+    const sel = $('#device');
+    sel.innerHTML = ds.map(d => '<option value="' + d.deviceId + '">' + esc(d.label || 'Dispositivo') + '</option>').join('');
+    const bh = ds.find(d => /blackhole|loopback|vb-audio|cable output|soundflower/i.test(d.label));
+    const want = ds.find(d => d.deviceId === cfg.device) || bh || ds[0];
+    if (want) { sel.value = want.deviceId; cfg.device = want.deviceId; save(); }
+    if (!bh) toast('No aparece BlackHole. Si ya lo instalaste, reiniciá el navegador o la Mac.', 8000);
+  }
+  $('#btnDev').onclick = loadDevices;
+  $('#device').addEventListener('input', e => { cfg.device = e.target.value; save(); });
+
+  // ---------- Botones ----------
+  $('#btnNow').onclick = () => { clearTimeout(pauseTimer); commitTurn(true); };
+  const freeText = () => { const v = $('#free').value.trim(); $('#free').value = ''; return v; };
+  $('#btnSim').onclick = () => { const v = freeText(); if (!v) return; lines.push({ who: 'E', t: v, at: Date.now() }); pending.push(v); renderTr(); ask({}); };
+  $('#btnInd').onclick = () => { const v = freeText(); if (v) ask({ instruction: v }); };
+  $('#free').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); (e.ctrlKey || e.metaKey ? $('#btnInd') : $('#btnSim')).click(); } });
+  document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && document.activeElement !== $('#free')) { e.preventDefault(); $('#btnNow').click(); } });
+  $('#btnDl').onclick = () => {
+    const fmt = t => new Date(t).toLocaleTimeString();
+    const txt = lines.map(l => '[' + fmt(l.at) + '] ' + (l.who === 'yo' ? 'Vos' : 'Entrevistador') + ': ' + l.t).join('\n') +
+      '\n\n--- Respuestas sugeridas ---\n\n' + history.map(h => 'P: ' + h.q + '\n' + (h.a || h.err || '') ).join('\n\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain' }));
+    a.download = 'entrevista-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.txt'; a.click();
+  };
+  $('#btnClr').onclick = () => {
+    if (ctrl) ctrl.abort();
+    lines = []; pending = []; turn = ''; interim = ''; chat = []; history.length = 0;
+    renderTr(); $('#ans').className = ''; $('#ans').innerHTML = '<div style="color:var(--mut)">Sesión borrada.</div>'; bc.postMessage(syncMsg());
+  };
+  window.addEventListener('beforeunload', () => { if (running) stop(); });
+  window.__copiloto = { get cfg() { return cfg; }, get lines() { return lines; } };
+})();
+</script>
+</body>
+</html>

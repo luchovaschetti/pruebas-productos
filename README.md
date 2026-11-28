@@ -10,6 +10,7 @@ Prototipos de productos propios. Se publica con GitHub Pages desde la raíz del 
 | ¿Qué hago con mis pesos? | `docs/pesos/` | Compara plazo fijo (tasa por banco), billeteras/money market, plazo fijo UVA, dólar MEP y MEP con rendimiento para un monto y plazo, con inflación esperada y escenarios de suba del dólar, punto de equilibrio contra el MEP e histórico real. Tasas editables a mano. Datos de DolarApi y ArgentinaDatos. |
 | Dólar hoy | `docs/dolar/` | PWA del dólar: cotizaciones con variación, brecha y spread, histórico con gráfico, conversor, otras monedas, USDT por exchange, cripto, plazos fijos por banco e índices (riesgo país, inflación, UVA). Datos de DolarApi, ArgentinaDatos, CriptoYa y CoinGecko. Instalable en el iPhone desde Safari. |
 | Teleprompter | `docs/teleprompter/` | Pegás un texto largo y se abre el teleprompter, que escucha el micrófono (Web Speech API) y desplaza el texto según lo que vas diciendo. Modo manual de velocidad fija como alternativa. Todo corre en el navegador. |
+| Copiloto de entrevista (POC) | `docs/copiloto/` | Captura el audio de Teams (pestaña, pantalla o BlackHole), lo transcribe con Deepgram y consulta a Claude con tu contexto; las respuestas salen en una ventana aparte. Las API keys quedan solo en el navegador. |
 | Hola | `docs/hola/` | Página de prueba estática, para comparar GitHub Pages con Cloudflare Pages. |
 
 Para agregar una prueba nueva: crear `docs/<nombre>/index.html` y sumarla a `docs/index.html`.

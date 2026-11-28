@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Respuestas · Copiloto</title>
+<style>
+:root{--bg:#0d0f13;--fg:#f3f5f8;--mut:#8a93a3;--acc:#5eead4;--line:#222732;--fs:28px}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+body{display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:13px;color:var(--mut);flex:none}
+#dot{width:9px;height:9px;border-radius:50%;background:#555;flex:none}
+#dot.on{background:var(--acc);box-shadow:0 0 8px var(--acc)}
+#heard{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+button{background:#1b2029;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:4px 10px;font:inherit;cursor:pointer}
+button:hover{border-color:#3a4252}
+main{flex:1;overflow:auto;padding:14px 18px 30px}
+.q{font-size:14px;color:var(--mut);margin:0 0 10px}
+.q b{color:var(--acc);font-weight:600}
+.a{font-size:var(--fs);line-height:1.38}
+.a p{margin:0 0 .55em}
+.a ul{margin:.1em 0 .4em;padding-left:1.1em}
+.a li{margin:.18em 0}
+.a b{color:#fff;background:rgba(94,234,212,.14);border-radius:4px;padding:0 3px}
+.cursor::after{content:"▍";color:var(--acc);animation:bl 1s steps(1) infinite}
+@keyframes bl{50%{opacity:0}}
+.err{color:#ff8a8a;font-size:18px}
+.empty{color:var(--mut);font-size:18px;margin-top:20vh;text-align:center}
+.old{margin-top:26px;border-top:1px solid var(--line);padding-top:12px}
+.old h4{margin:0 0 8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);font-weight:600}
+.old details{margin:6px 0;font-size:15px;color:#b7bfcc}
+.old summary{cursor:pointer}
+.old .a{font-size:17px;margin-top:6px}
+</style>
+</head>
+<body>
+<header>
+  <span id="dot"></span><span id="heard">Esperando la ventana principal…</span>
+  <button id="m" title="Letra más chica">A−</button><button id="p" title="Letra más grande">A+</button>
+</header>
+<main id="main"><div class="empty">Las respuestas aparecen acá.</div></main>
+<script>
+(() => {
+  const bc = new BroadcastChannel('copiloto-v1');
+  let hist = [], FS = +(localStorage.getItem('copiloto.fs') || 28);
+  const $ = s => document.querySelector(s);
+  const main = $('#main');
+  document.documentElement.style.setProperty('--fs', FS + 'px');
+
+  function inline(t) { return t.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); }
+  function md(s) {
+    const lines = s.replace(/&/g, '&amp;').replace(/</g, '&lt;').split('\n');
+    let out = '', inl = false;
+    for (const l of lines) {
+      const m = l.match(/^\s*[-•*]\s+(.*)/);
+      if (m) { if (!inl) { out += '<ul>'; inl = true; } out += '<li>' + inline(m[1]) + '</li>'; }
+      else { if (inl) { out += '</ul>'; inl = false; } if (l.trim()) out += '<p>' + inline(l) + '</p>'; }
+    }
+    return inl ? out + '</ul>' : out;
+  }
+  function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+
+  function item(h, big) {
+    const body = h.err ? '<div class="err">' + esc(h.err) + '</div>'
+      : '<div class="a' + (h.done ? '' : ' cursor') + '">' + md(h.a || '') + '</div>';
+    return big
+      ? '<p class="q"><b>Entrevistador:</b> ' + esc(h.q) + '</p>' + body
+      : '<details><summary>' + esc(h.q.slice(0, 110)) + '</summary>' + body + '</details>';
+  }
+  function render() {
+    if (!hist.length) { main.innerHTML = '<div class="empty">Las respuestas aparecen acá.</div>'; return; }
+    const cur = hist[hist.length - 1], old = hist.slice(0, -1).reverse();
+    main.innerHTML = item(cur, true) + (old.length ? '<div class="old"><h4>Anteriores</h4>' + old.map(h => item(h, false)).join('') + '</div>' : '');
+  }
+
+  bc.onmessage = e => {
+    const m = e.data;
+    if (m.t === 'sync') { hist = m.history || []; render(); $('#dot').classList.toggle('on', !!m.live); }
+    else if (m.t === 'q') { hist.push({ id: m.id, q: m.q, a: '', done: false }); main.scrollTop = 0; render(); }
+    else if (m.t === 'delta') { const h = hist.find(x => x.id === m.id); if (h) { h.a = m.text; render(); } }
+    else if (m.t === 'done') { const h = hist.find(x => x.id === m.id); if (h) { h.done = true; if (m.err) h.err = m.err; render(); } }
+    else if (m.t === 'heard') { $('#heard').textContent = m.text ? '🎙 ' + m.text.slice(-160) : ''; }
+    else if (m.t === 'live') { $('#dot').classList.toggle('on', !!m.on); if (!m.on) $('#heard').textContent = 'Detenido'; else $('#heard').textContent = 'Escuchando…'; }
+  };
+  function setFs(d) { FS = Math.max(14, Math.min(72, FS + d)); localStorage.setItem('copiloto.fs', FS); document.documentElement.style.setProperty('--fs', FS + 'px'); }
+  $('#m').onclick = () => setFs(-2);
+  $('#p').onclick = () => setFs(2);
+  bc.postMessage({ t: 'hello' });
+})();
+</script>
+</body>
+</html>
